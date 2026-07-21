@@ -278,7 +278,6 @@ def analyze_page(title: str) -> dict:
 ## Documentation
 
 - **Wikimedia API**: [MediaWiki Action API](https://www.mediawiki.org/wiki/API:Action_API)
-- **Detailed metrics**: [Google Sheets spreadsheet](https://docs.google.com/spreadsheets/d/1NRJf8x0Em-Wmmxi0iRTGNz3DVLYShJhe5kNXUUxRCHQ/edit?gid=912672517#gid=912672517)
 
 ---
 
