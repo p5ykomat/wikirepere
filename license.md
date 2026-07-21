@@ -1,27 +1,38 @@
-# CC BY-NC 4.0 License
+# GNU Affero General Public License v3.0 (AGPL-3.0)
 
 Copyright (c) 2026 opinionscience (https://github.com/opinionscience/wikimetron2.0)
 
-This project and its source code are licensed under the **Creative Commons Attribution-NonCommercial 4.0 International** (CC BY-NC 4.0) License.
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
 
 ---
 
-### You are free to:
+### Permissions:
+* **Commercial use** — You may use this software for commercial purposes.
+* **Modification** — You may change the software to suit your needs.
+* **Distribution** — You may distribute the original or modified software.
+* **Patent use** — This license provides an express grant of patent rights from contributors.
+* **Private use** — You may use and modify the software without distributing it.
 
-* **Share** — copy and redistribute the material in any medium or format.
-* **Adapt** — remix, transform, and build upon the material.
+### Conditions:
+* **Disclose source** — Source code must be made available when the software is distributed.
+* **Network use is distribution** — Users who interact with the software via a network (like a web service or SaaS) are entitled to a copy of the source code.
+* **Same license (Copyleft)** — Modifications must be released under the exact same license (AGPLv3) when distributing the software.
+* **License and copyright notice** — Include a copy of the license and copyright notice with the software.
+* **State changes** — Indicate significant changes made to the original code.
 
-The licensor cannot revoke these freedoms as long as you follow the license terms.
+### Limitations:
+* **Liability** — The licensor cannot be held liable for any damages.
+* **Warranty** — The software is provided "as is", without any warranty.
 
 ---
 
-### Under the following terms:
-
-* **Attribution** — You must give appropriate credit (mention *opinionscience / wikimetron2.0*), provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use.
-* **NonCommercial** — You may not use the material for commercial purposes.
-* **No additional restrictions** — You may not apply legal terms or technological measures that legally restrict others from doing anything the license permits.
-
----
-
-To view a full copy of this license, visit:  
-https://creativecommons.org/licenses/by-nc/4.0/
+To view the full legal text of this license, visit:  
+https://www.gnu.org/licenses/agpl-3.0.html
