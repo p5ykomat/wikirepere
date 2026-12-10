@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 
 from wikimetron.metrics.recurrences_entre_articles import repeated_links
 from wikimetron.article_analysis import SCHEMA, analyze_article, day_range, editor_class, metadata, revisions, views
+from wikimetron.editorial_models import analyze_enrichments
 from wikimetron.corpus import MIN_COMPARE, comparison, load_corpus, validate_dates
 from wikimetron.tasks import TaskStore
 from wikimetron.transport import SourceError
@@ -51,6 +52,7 @@ app.add_middleware(
 # Pydantic Models (adaptés multi-lang)
 # ────────────────────────────────────────────────────────────────────
 class AnalyzeRequest(BaseModel):
+    enrichments: bool = False
     pages: List[str]
     start_date: str
     end_date: str
@@ -132,7 +134,7 @@ def run_analysis_background(task_id: str, request_data: dict):
         page_infos, _, _ = prepare_pages_and_languages(request_data["pages"], request_data["default_language"])
         dataset = load_corpus()
         previous = task_store.get(task_id) or {}
-        checkpoint = previous.get("checkpoint", {})
+        checkpoint = previous.get("checkpoint") or {}
         pages = checkpoint.get("pages", [])
         unavailable = checkpoint.get("unavailable", [])
         processed = previous.get("processed_pages", 0)
@@ -146,9 +148,21 @@ def run_analysis_background(task_id: str, request_data: dict):
                 unavailable.append({"title": info.original_input, "status": "unavailable",
                                     "http_status": getattr(error, "status", None)})
             update_task_status(task_id, processed_pages=index, checkpoint={"pages": pages, "unavailable": unavailable})
+        enrichment = None
+        if request_data.get("enrichments"):
+            def checkpoint_enrichment(specs, done):
+                stages = {"collection": {"done": len(page_infos), "total": len(page_infos)}}
+                stages.update({stage: {"done": len(done[stage]), "total": len(units)}
+                               for stage, units in specs.items()})
+                update_task_status(task_id, stages=stages, checkpoint={
+                    "pages": pages, "unavailable": unavailable, "enrichments": done,
+                })
+
+            enrichment = analyze_enrichments(pages, checkpoint.get("enrichments", {}), checkpoint_enrichment)
         update_task_status(task_id, status="completed", checkpoint=None, results={
             "schema": SCHEMA, "period": {"start": str(first), "end": str(last), "timezone": "UTC"},
             "pages": pages, "unavailable_pages": unavailable, "repeated_links": repeated_links(pages),
+            **({"enrichments": enrichment} if enrichment is not None else {}),
         })
     except Exception:
         logger.exception("Échec du traitement %s", task_id)
@@ -163,7 +177,7 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.now().isoformat()}
+    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1}
 
 # ────────────────────────────────────────────────────────────────────
 # ENDPOINTS PRINCIPAUX (multi-lang)

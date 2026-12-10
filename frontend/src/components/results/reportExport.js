@@ -7,7 +7,7 @@ const asCell = value => {
 export function csvReport(report) {
   const { start, end } = report.period;
   const header = ['Article', 'Wiki', 'Page ID', 'Révision', 'Début UTC', 'Fin UTC',
-    'Relevé UTC', 'Type', 'Date UTC', 'Indicateur', 'Valeur', 'État', 'Dénominateur', 'Source ou corpus', 'Section', 'Preuve'];
+    'Relevé UTC', 'Type', 'Date UTC', 'Indicateur', 'Valeur', 'État', 'Dénominateur', 'Source ou corpus', 'Section', 'Preuve', 'Modèle', 'Licence', 'Deuxième preuve'];
   const rows = [header];
   for (const article of report.pages) {
     const prefix = [article.title, article.language, article.page_id, article.article_revision,
@@ -141,6 +141,47 @@ export function csvReport(report) {
       for (const item of page.diffs) {
         rows.push([page.title, page.wiki, null, null, start, end, null, 'lien récurrent', item.date,
           group.kind, group.url, 'observed', group.articles.length, null, null, item.diff]);
+      }
+    }
+  }
+  const enrichment = report.enrichments;
+  if (enrichment) {
+    for (const [type, pairs, model, license, source] of [
+      ['passage identique', enrichment.exact, null, null, null],
+      ['rapprochement', enrichment.claims.items, enrichment.claims.model, enrichment.claims.license, enrichment.claims.source],
+    ]) {
+      for (const pair of pairs || []) {
+        rows.push([pair.left.title, 'fr', pair.left.page_id, pair.left.revision, start, end, null, type, pair.left.date,
+          pair.right.title, pair.score, pair.relation || (type === 'passage identique' ? 'observed' : 'unavailable'),
+          null, source, null, pair.left.url, model, license, pair.right.url]);
+      }
+    }
+    for (const article of enrichment.articles) {
+      const current = report.pages.find(page => page.page_id === article.page_id && page.language === article.language);
+      if (!current) continue;
+      const prefix = [current.title, current.language, current.page_id, current.article_revision,
+        start, end, current.collected_at];
+      const enterprise = article.enterprise;
+      if (enterprise) {
+        rows.push([...prefix, 'Enterprise', null, 'references', enterprise.references, enterprise.status,
+          null, enterprise.source, null, current.article_url]);
+        for (const [key, value] of Object.entries(enterprise.signals || {})) {
+          rows.push([...prefix, 'Enterprise', null, key, value, enterprise.status, null,
+            enterprise.source, null, current.article_url, 'Lift Wing']);
+        }
+      }
+      const discussion = article.discussion;
+      if (discussion) {
+        for (const item of discussion.items || []) {
+          for (const proof of item.evidence) {
+            rows.push([...prefix, 'synthèse', null, 'discussion', item.text, discussion.status, discussion.diffs_read,
+              discussion.source, proof.title, proof.url, discussion.model, discussion.license]);
+          }
+        }
+        if (!discussion.items?.length) {
+          rows.push([...prefix, 'synthèse', null, 'discussion', null, discussion.status, discussion.diffs_read,
+            discussion.source, null, null, discussion.model, discussion.license]);
+        }
       }
     }
   }

@@ -5,6 +5,7 @@ import re
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
+import mwparserfromhell
 
 from ..transport import SourceError, request_json
 from .cite_unseen import http_url
@@ -57,6 +58,32 @@ def diff_rows(body):
     return added, removed
 
 
+def added_passages(body, *, discussion=False):
+    """Use complete new lines or explicitly inserted text in changed lines."""
+    soup = BeautifulSoup(body, "html.parser")
+    result = []
+    for row in soup.select("tr"):
+        cell = row.select_one("td.diff-addedline")
+        if not cell:
+            continue
+        chunks = [node.get_text() for node in cell.select("ins.diffchange")] if row.select_one(
+            "td.diff-deletedline") else [cell.get_text()]
+        for raw in chunks:
+            if discussion:
+                raw = raw.lstrip(" :*#")
+            if raw.lstrip().startswith(("=", "|", "*", "!", "#", ":")):
+                continue
+            raw = re.sub(r"<ref\b[^>]*>.*?</ref>|<ref\b[^>]*/\s*>|<!--.*?-->", " ", raw, flags=re.I | re.S)
+            raw = re.sub(r"\[\[(?:(?:discussion[ _])?utilisat(?:eur|rice)|user(?:[ _]talk)?|"
+                         r"spécial:(?:contributions|diff))\s*:[^\]]+\]\]", "", raw, flags=re.I)
+            text = mwparserfromhell.parse(raw).strip_code()
+            text = " ".join(URL.sub("", text).split())
+            for sentence in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ«])", text):
+                if len(sentence.split()) >= 8:
+                    result.append(sentence[:1200])
+    return list(dict.fromkeys(result))[:4]
+
+
 def collect_diffs(wiki, rows, sections, include_recent, history_status):
     recent = sorted((row for row in rows if isinstance(row.get("revid"), int)),
                     key=lambda row: row["timestamp"], reverse=True)
@@ -91,7 +118,8 @@ def collect_diffs(wiki, rows, sections, include_recent, history_status):
                       "section": revision_sections(contents.get(revision, ""), added, sections),
                       "diff": f"{wiki}/w/index.php?diff={revision}&oldid={parent}",
                       "urls": [url for url in links if len(url) <= 2048 and http_url(url)],
-                      "extract": " ".join(line for line in added if line not in removed)[:600]})
+                      "extract": " ".join(line for line in added if line not in removed)[:600],
+                      "additions": added_passages(payload["compare"]["body"]) if kind == "reverted" else []})
     status = "ok" if history_status == "ok" and len(reverted) <= DIFF_LIMIT and not failures["reverted"] else "partial"
     return {"items": items, "observed_reverted": len(reverted), "attempted_reverted": min(len(reverted), DIFF_LIMIT),
             "attempted_recent": len(pending), "status": status, "failures": dict(failures)}

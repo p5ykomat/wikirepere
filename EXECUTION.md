@@ -70,11 +70,13 @@ git pull --ff-only origin main
 powershell -NoProfile -File .\scripts\update-toolforge.ps1
 ```
 
-Le script transmet le commit GitHub à GitLab sans écraser un historique divergent, puis lance la construction sur Toolforge via SSH. Relevez le Build ID affiché et attendez son statut `ok`. Si le suivi des journaux est interrompu, utilisez `-Step Status` pour voir l’état du build.
+Le script transmet le commit GitHub à GitLab sans écraser un historique divergent, lui associe un tag de révision et construit ce tag sur Toolforge via SSH. Relevez le Build ID affiché et attendez son statut `ok`. Si le suivi des journaux est interrompu, utilisez `-Step Status` pour voir l’état du build.
 
 ```powershell
 powershell -NoProfile -File .\scripts\update-toolforge.ps1 -Step Status
 powershell -NoProfile -File .\scripts\update-toolforge.ps1 -Step Activate -BuildId 'COPIER-ICI-LE-BUILD-ID'
 ```
 
-La commande Activate exige une construction réussie et redémarre le worker puis le site existants. Ajoutez `-LegacyWebservice` uniquement si le site a été configuré avec `toolforge webservice` au lieu de `toolforge jobs run --webservice`. Le script conserve les paramètres des services. En cas de divergence GitLab, récupérez et examinez ses commits avant de choisir une fusion.
+La commande Activate exige une construction réussie du tag exact. Elle installe ou redémarre le job dédié MiniLM sur l’image Toolforge python3.13, puis redémarre le worker et le site existants. Ajoutez `-LegacyWebservice` uniquement si le site a été configuré avec `toolforge webservice` au lieu de `toolforge jobs run --webservice`. Le script conserve les paramètres des services. En cas de divergence GitLab, récupérez et examinez ses commits avant de choisir une fusion.
+
+Le job wikirepere-minilm installe des paquets extraits de Debian 13 dans son dossier privé. Le manifeste conserve les URL, versions et SHA-256. L’application continue à proposer des rapprochements par mots pendant son démarrage et affiche la provenance du rapprochement. Utilisez `toolforge jobs show wikirepere-minilm` et le point de contrôle `/health`, dont le champ `editorial_models` vaut 1 pour cette version.

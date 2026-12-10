@@ -29,7 +29,7 @@ export default function App() {
           <dl className="wr-intro-index">
             <div><dt>Carte d’attention</dt><dd>Sources discutées, références demandées et ajouts annulés par section.</dd></div>
             <div><dt>Activité éditoriale</dt><dd>Reprises après une période calme, concentration des modifications et discussions.</dd></div>
-            <div><dt>Comparaison</dt><dd>Médianes et percentiles par thème.</dd></div>
+            <div><dt>Entre articles</dt><dd>Retrouvez les passages répétés et ouvrez les échanges qui les éclairent.</dd></div>
           </dl>
         </section>
 
@@ -38,7 +38,7 @@ export default function App() {
           onAnalysisStart={startAnalysis}
           onAnalysisComplete={results => setAnalysis({ ...initialState, status: 'completed', results, progress: 100 })}
           onAnalysisError={error => setAnalysis({ ...initialState, status: 'error', error })}
-          onProgressUpdate={progress => setAnalysis(previous => ({ ...previous, progress }))}
+          onProgressUpdate={(progress, stages) => setAnalysis(previous => ({ ...previous, progress, stages }))}
         />
       </div>
       <div ref={resultsRef} className="wr-results-anchor">

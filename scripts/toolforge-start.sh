@@ -7,6 +7,7 @@ export PYTHONPATH="$PWD/backend"
 export WIKIREPERE_WORKER=external
 data_dir="${WIKIREPERE_DATA_DIR:-${TOOL_DATA_DIR:?Mount Toolforge shared storage or set WIKIREPERE_DATA_DIR}}"
 export WIKIREPERE_TASK_DIR="$data_dir/wikirepere-tasks"
+export WIKIREPERE_SEMANTIC_DIR="$data_dir/wikirepere-semantic"
 export WIKIREPERE_CITE_UNSEEN_CACHE="$data_dir/wikirepere-cache/cite_unseen.json"
 export WIKIPEDIA_USER_AGENT="${WIKIPEDIA_USER_AGENT:-WikiRepere/1.0 (https://gitlab.wikimedia.org/toolforge-repos/wikirepere)}"
 

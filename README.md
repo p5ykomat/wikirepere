@@ -11,6 +11,10 @@ WikiRepère analyse l’activité éditoriale et les références d’articles d
 
 Le référentiel pilote comprend cinq thèmes de 100 articles chacun. La fiche affiche les effectifs valides et distingue les zéros observés, les collectes partielles et les valeurs indisponibles.
 
+## Analyses complémentaires
+
+L’option « Analyses complémentaires » ajoute les passages récurrents, les comparaisons proposées par MiniLM et Lift Wing, les synthèses de diffs de discussion et les champs Enterprise quand la révision correspond. Chaque résultat renvoie aux preuves et conserve sa couverture. MiniLM tourne dans un job Toolforge dédié avec les paquets CPU Debian contrôlés par empreinte. Les appels à Qwen sont servis par Lift Wing. [Audit des modèles et licences](AUDIT-MODELES.md)
+
 ## Origine et principales évolutions
 
 WikiRepère est une reprise indépendante de [Wikimétron 2.0](https://github.com/opinionscience/wikimetron2.0), à partir du commit [5453f8f](https://github.com/opinionscience/wikimetron2.0/commit/5453f8f). Le dépôt conserve l’historique et la [notice de droits d’origine](license.md). Le code est sous [GNU AGPL v3 ou ultérieure](LICENSE).
@@ -29,4 +33,4 @@ Le [rapport d’audit](AUDIT.md) détaille les changements. La [méthode](METHOD
 
 [Installation, tests et déploiement](EXECUTION.md) · [Dépôt GitLab pour Toolforge](https://gitlab.wikimedia.org/toolforge-repos/wikirepere)
 
-Le déploiement utilise un service Web et un worker sur Toolforge. Les collectes de WikiRepère s’appuient sur MediaWiki, Pageviews, la classification thématique de Wikimédia et Cite Unseen. Toolforge permet aussi de tester les API de Wikimédia Enterprise sans jeton. L’accès a été validé sur quatre articles, en comparant les références à celles des mêmes révisions dans MediaWiki. Enterprise reste une source d’évaluation pour cette version. [Protocole Enterprise](TOOLFORGE-ENTERPRISE.md)
+Le déploiement utilise un service Web et un worker sur Toolforge. Les collectes de WikiRepère s’appuient sur MediaWiki, Pageviews, la classification thématique de Wikimédia et Cite Unseen. Toolforge permet aussi de tester les API de Wikimédia Enterprise sans jeton. L’accès a été validé sur quatre articles, en comparant les références à celles des mêmes révisions dans MediaWiki. Le rapport utilise Enterprise uniquement quand le numéro de révision correspond au relevé MediaWiki. [Protocole Enterprise](TOOLFORGE-ENTERPRISE.md)

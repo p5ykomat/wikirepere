@@ -139,3 +139,48 @@
 }
 .wr-section-filter p { margin: 0; color: #425760; font-size: .85rem; }
 .wr-section-filter button[aria-pressed="true"] { border-color: var(--wr-accent); background: var(--wr-soft); }
+
+.wr-editorial {
+  margin-block: 1.1rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #d5e5e0;
+  border-top: 4px solid #176450;
+  border-radius: .85rem;
+  background: linear-gradient(140deg, #eaf5ef, #fff 60%);
+}
+.wr-editorial h3 { margin: 0; font: 600 clamp(1.3rem, 2.8vw, 2.2rem)/1.2 Georgia, serif; }
+.wr-editorial-header, .wr-editorial-pair-title {
+  display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; flex-wrap: wrap;
+}
+.wr-editorial-header p { margin: .4rem 0 0; }
+.wr-editorial-inline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .65rem;
+  margin-block: 1rem;
+}
+.wr-editorial-inline > div, .wr-editorial-proof {
+  border: 1px solid #d5e5e0;
+  border-radius: .55rem;
+  padding: .65rem .85rem;
+  background: white;
+}
+.wr-editorial-inline dt { font-size: .85rem; }
+.wr-editorial-inline dd { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 650; color: #174c3e; }
+.wr-editorial-proof-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.wr-editorial-proof { overflow-wrap: anywhere; }
+.wr-editorial-proof p { margin: .35rem 0 .6rem; }
+.wr-editorial-pairs, .wr-editorial-stages { padding: 0; list-style: none; }
+.wr-editorial-pairs > li { padding: .85rem 0; border-top: 1px solid #d5e5e0; }
+.wr-editorial-pair-title { margin-bottom: .6rem; }
+.wr-editorial details > summary { cursor: pointer; min-height: 2.75rem; align-content: center; font-weight: 650; }
+.wr-editorial-stages > li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(4rem, 1fr) auto; gap: .55rem; align-items: center; margin: .5rem 0; }
+.wr-editorial-stages :is(progress, meter) { width: 100%; }
+.wr-editorial-stages small { white-space: nowrap; }
+.wr-setup .wr-editorial-option { display: flex; align-items: start; gap: .55rem; }
+.wr-setup .wr-editorial-option input { margin-top: .25rem; width: auto; min-height: auto; accent-color: #176450; }
+@media (max-width: 650px) {
+  .wr-editorial-proof-grid { grid-template-columns: 1fr; }
+  .wr-editorial-stages > li { grid-template-columns: 1fr auto; }
+  .wr-editorial-stages :is(progress, meter) { grid-row: 2; grid-column: 1 / -1; }
+}

@@ -57,6 +57,33 @@ export default function MethodPage() {
         </dl>
       </section>
 
+      <section className="wr-panel" id="analyses-complementaires">
+        <h3>Analyses complémentaires</h3>
+        <p>La progression montre les articles ou lots dont le traitement est terminé. Une source indisponible est signalée dans le rapport.</p>
+        <dl>
+          <dt>Passages identiques et passages proches</dt>
+          <dd>WikiRepère examine jusqu’à six passages de lignes ajoutées puis annulées par article. Il repère les répétitions exactes entre articles, après normalisation de la casse et des espaces. MiniLM compare ensuite le sens des passages. Si MiniLM est indisponible, la sélection utilise les mots en commun. Le score de proximité sert à classer les dossiers à lire.</dd>
+          <dt>Relation proposée et synthèse des échanges</dt>
+          <dd>Qwen sur Lift Wing classe jusqu’à cinq paires parmi même affirmation, même sujet, contradiction possible et incertain. Il propose aussi une synthèse à partir des deux premiers fils par nombre de modifications, lorsqu’un diff public exploitable est disponible. Les liens permettent de relire chaque proposition. La synthèse couvre ces extraits, avec leurs limites.</dd>
+          <dt>Références et signaux Enterprise</dt>
+          <dd>Pour Wikipédia en français, les références structurées sont comparées à révision identique avec les notes MediaWiki. Les prédictions disponibles concernent la révocation d’une modification, le retrait d’une référence et le besoin de citations. Elles renseignent sur la révision indiquée.</dd>
+          <dt>Licences et données</dt>
+          <dd>MiniLM et les poids Qwen3-14B-FP8 sont publiés sous Apache 2.0. MiniLM utilise un build CPU d’ONNX Runtime et SentencePiece issus de Debian. Qwen s’exécute chez Wikimédia. Les diffs de Wikipédia conservent leurs liens de révision. Le code WikiRepère est sous GNU AGPL v3 ou ultérieure.</dd>
+        </dl>
+        <ul>
+          <li><a href="https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/e8f8c211226b894fcb81acc59f3b34ba3efd5f42">MiniLM, poids et licence</a></li>
+          <li><a href="https://packages.debian.org/source/trixie/onnxruntime">Build CPU Debian, sources et notices</a></li>
+          <li><a href="https://huggingface.co/Qwen/Qwen3-14B-FP8">Qwen3-14B-FP8, poids et licence</a> · <a href="https://wikitech.wikimedia.org/wiki/Machine_Learning/LiftWing/Large_Language_Models">Accès Lift Wing</a></li>
+          <li><a href="https://meta.wikimedia.org/wiki/Wikimedia_Enterprise/Access">Accès communautaire Enterprise</a> · <a href="https://enterprise.wikimedia.com/docs/credibility-signals/">Définition des signaux</a></li>
+        </ul>
+        <h4>Travaux qui éclairent la méthode</h4>
+        <ul>
+          <li>Yasseri et ses collègues ont étudié la dynamique des annulations. La carte présente les diff publics et situe les périodes de reprise. <a href="https://doi.org/10.1371/journal.pone.0038869">Dynamics of Conflicts in Wikipedia</a></li>
+          <li>Kittur et Kraut ont étudié la coordination éditoriale. La discussion est lisible à côté des modifications pour retrouver le contexte. <a href="https://doi.org/10.1145/1460563.1460572">Quality through coordination</a></li>
+          <li>XNLI formalise les relations entre phrases dans plusieurs langues. Cette distinction guide le choix des catégories et les essais sur des paires françaises. <a href="https://aclanthology.org/D18-1269/">Étude XNLI</a></li>
+        </ul>
+      </section>
+
       <section className="wr-panel">
         <h3>Comparer à un corpus thématique</h3>
         <p>Le modèle de Wikimédia propose des thèmes à partir des liens internes de l’article. Sélectionnez un corpus pour voir la médiane, l’effectif valide et le percentile de l’article sur la même période. La comparaison privilégie des longueurs proches lorsque le corpus offre assez d’observations.</p>

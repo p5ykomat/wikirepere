@@ -98,6 +98,7 @@ export default function ConfigurationPage({
   const [rows, setRows] = useState([{ id: 1, value: '', language: 'fr' }]);
   const [period, setPeriod] = useState(() => lastDays(90));
   const [referencePeriod, setReferencePeriod] = useState(null);
+  const [enrichments, setEnrichments] = useState(true);
   const [error, setError] = useState('');
   const nextId = useRef(2);
   const active = useRef(null);
@@ -139,7 +140,7 @@ export default function ConfigurationPage({
       const response = await fetch(`${API_BASE}/api/analyze`, {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pages, start_date: period.start, end_date: period.end }),
+        body: JSON.stringify({ pages, start_date: period.start, end_date: period.end, enrichments }),
       });
       const task = await response.json();
       if (!response.ok) throw new Error(typeof task.detail === 'string' ? task.detail : 'Vérifiez les articles et les dates.');
@@ -152,7 +153,7 @@ export default function ConfigurationPage({
           if (!response.ok) throw new Error(String(response.status));
           const current = await response.json();
           failedPolls = 0;
-          onProgressUpdate(Math.floor(100 * (current.processed_pages || 0) / pages.length));
+          onProgressUpdate(Math.floor(100 * (current.processed_pages || 0) / pages.length), current.stages);
           if (current.status === 'completed' && current.results) onAnalysisComplete(current.results);
           else if (current.status === 'error') onAnalysisError(current.error || 'L’analyse a été interrompue.');
           else setTimeout(poll, 2000);
@@ -200,6 +201,13 @@ export default function ConfigurationPage({
           <button type="button" onClick={() => setPeriod(current => ({ ...current, end: isoDate(new Date()) }))}>Inclure aujourd’hui</button>
           {referencePeriod && <button type="button" onClick={() => setPeriod(referencePeriod)}>Période des corpus</button>}
         </div>
+      </fieldset>
+      <fieldset disabled={isAnalyzing}>
+        <legend>Analyses complémentaires</legend>
+        <label className="wr-editorial-option"><input type="checkbox" checked={enrichments}
+          onChange={event => setEnrichments(event.target.checked)} />
+          Comparer les passages, lire les discussions et vérifier les références avec Enterprise
+        </label>
       </fieldset>
       {error && <p className="wr-form-error" role="alert">{error}</p>}
       <button className="wr-submit" type="submit" disabled={isAnalyzing}>

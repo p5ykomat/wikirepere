@@ -1,3 +1,4 @@
+import EditorialPanel, { AnalysisStages } from './results/EditorialPanel';
 import AttentionPanel from './results/AttentionPanel';
 import React, { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -195,17 +196,16 @@ function ArticleReport({ article }) {
 
 export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
   const [selected, setSelected] = useState(0);
-  const { status, results, error, progress } = analysisState;
+  const { status, results, error, progress, stages } = analysisState;
   if (status === 'idle') return null;
   if (status === 'loading') return (
     <section className="wr-report" aria-busy="true" aria-labelledby="wr-loading-title">
       <div className="wr-panel wr-loading">
-        <div className="wr-loading-ring" aria-hidden="true"><span>{progress > 0 ? progress + '%' : '•'}</span></div>
+        <div className="wr-loading-ring" aria-hidden="true"><span>{stages || progress === 0 ? '•' : progress + '%'}</span></div>
         <div>
           <h2 id="wr-loading-title">Analyse en cours</h2>
           <p>WikiRepère collecte les révisions, les références et les discussions de chaque article.</p>
-          <progress aria-label="Articles traités" {...(progress > 0 ? { value: progress, max: 100 } : {})} />
-          <small>{progress > 0 ? progress + ' % des articles traités' : 'En attente du premier résultat'}</small>
+          <AnalysisStages progress={progress} stages={stages} />
         </div>
       </div>
     </section>
@@ -249,6 +249,7 @@ export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
             {badge === 'Q17437796' ? 'Article de qualité' : 'Bon article'}
           </a>
         )).reduce((links, link, index) => index ? [...links, ' · ', link] : [link], [])}</p>}
+        <EditorialPanel result={results.enrichments} article={article} />
         <AttentionPanel key={`attention:${article.language}:${article.page_id}`} article={article} repeatedLinks={results.repeated_links || []} multiple={results.pages.length > 1} />
         <ArticleReport article={article} key={`${article.language}:${article.page_id}`} />
       </>}

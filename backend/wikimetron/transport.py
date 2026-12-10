@@ -12,6 +12,7 @@ import requests
 USER_AGENT = os.getenv("WIKIPEDIA_USER_AGENT") or "WikiRepere/0.1 (https://github.com/p5ykomat)"
 _gate = Lock()
 _cooldown = {}
+_host_locks = {}
 
 
 class SourceError(Exception):
@@ -34,12 +35,15 @@ def retry_delay(header, fallback=5):
     return fallback
 
 
-def request_json(url, *, params=None, body=None, missing_is_empty=False):
+def request_json(url, *, params=None, body=None, missing_is_empty=False, response_type=dict,
+                 attempts=3, timeout=(5, 18)):
     """Retry short interruptions and share longer rate-limit pauses across jobs."""
     hostname = urlsplit(url).hostname
-    for attempt in range(3):
+    with _gate:
+        host_lock = _host_locks.setdefault(hostname, Lock())
+    for attempt in range(attempts):
         wait = 0
-        with _gate:
+        with host_lock:
             remaining = _cooldown.get(hostname, 0) - time.monotonic()
             if remaining > 10:
                 raise SourceError(429, "cooldown", round(remaining))
@@ -48,8 +52,8 @@ def request_json(url, *, params=None, body=None, missing_is_empty=False):
             try:
                 response = requests.request(
                     "POST" if body is not None else "GET",
-                    url, params=params, json=body, timeout=(5, 18),
-                    headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                    url, params=params, json=body, timeout=timeout,
+                    headers={"User-Agent": USER_AGENT, "Api-User-Agent": USER_AGENT, "Accept": "application/json"},
                 )
             except requests.RequestException:
                 error = SourceError(503, "network")
@@ -62,9 +66,9 @@ def request_json(url, *, params=None, body=None, missing_is_empty=False):
                         data = response.json()
                     except ValueError:
                         raise SourceError(502, "invalid_json") from None
-                    if not isinstance(data, dict):
+                    if not isinstance(data, response_type):
                         raise SourceError(502, "invalid_response")
-                    if "error" not in data:
+                    if not isinstance(data, dict) or "error" not in data:
                         return data
                     details = data["error"]
                     code = details.get("code") if isinstance(details, dict) else None
@@ -77,7 +81,7 @@ def request_json(url, *, params=None, body=None, missing_is_empty=False):
                     wait = max(1, retry_delay(response.headers.get("Retry-After"), max(5, wait)))
                     _cooldown[hostname] = time.monotonic() + wait
                 error = SourceError(status, code, wait)
-        if error.status not in {429, 500, 502, 503, 504} or attempt == 2 or wait > 10:
+        if error.status not in {429, 500, 502, 503, 504} or attempt == attempts - 1 or wait > 10:
             raise error
         if error.status != 429 and error.code not in {"maxlag", "ratelimited", "readonly"}:
             time.sleep(wait or 2 ** attempt)

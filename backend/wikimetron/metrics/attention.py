@@ -83,7 +83,8 @@ def analyze_attention(page, lang, rows, history_status, include_recent):
     if diffs["status"] == "ok" and reverted_counts[None]:
         diffs["status"] = "partial"
     return {
-        "status": "ok", "article_url": article_url, "sections": sections, "diffs": diffs, "current_mentions": mentions,
+        "status": "ok", "article_url": article_url, "sections": sections,
+        "reference_urls": sorted({url.geturl() for links in notes.values() for url in links}), "diffs": diffs, "current_mentions": mentions,
         "requests_status": "ok" if lang == "fr" else "not_applicable",
         "discussion_status": "ok" if ods_url else ("not_applicable" if lang != "fr" or not notes and not rows else "unavailable"),
         "discussion_source": ods_url,
