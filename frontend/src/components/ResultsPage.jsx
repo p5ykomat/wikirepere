@@ -56,11 +56,11 @@ function Timeline({ article }) {
         <div className="wr-chart">
           <ResponsiveContainer width="100%" height={248}>
             <LineChart data={data} margin={{ left: 0, right: 12, top: 10, bottom: 4 }}>
-              <CartesianGrid vertical={false} stroke="#d7e5df" />
+              <CartesianGrid vertical={false} stroke="var(--wr-border)" />
               <XAxis dataKey="day" minTickGap={24} tickFormatter={dayLabel} tick={{ fontSize: 11 }} />
               <YAxis allowDecimals={false} width={48} tick={{ fontSize: 11 }} />
               <Tooltip labelFormatter={dayLabel} formatter={value => [number.format(value), seriesLabels[series]]} />
-              <Line dataKey={series} stroke="#176951" strokeWidth={2} dot={data.length === 1}
+              <Line dataKey={series} stroke="var(--wr-accent)" strokeWidth={2} dot={data.length === 1}
                 connectNulls={false} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>

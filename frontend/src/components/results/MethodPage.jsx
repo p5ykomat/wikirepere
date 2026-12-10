@@ -45,7 +45,7 @@ export default function MethodPage() {
 
       <section className="wr-panel" id="depuis-wikimetron">
         <h3>Ce qui change depuis Wikimétron</h3>
-        <p>WikiRepère est un fork de Wikimétron 2.0 développé à partir du code d’Opinion Science. Le projet conserve l’historique, les crédits et la licence GNU AGPL v3 ou ultérieure.</p>
+        <p>WikiRepère est un fork de Wikimétron 2.0. Le dépôt conserve l’historique, les crédits du code d’origine et la licence GNU AGPL v3 ou ultérieure.</p>
         <ul>
           <li><strong>Collecte fiabilisée.</strong> L’historique de révisions est partagé entre les calculs. Le rapport distingue un zéro mesuré, une collecte partielle et une donnée indisponible.</li>
           <li><strong>Cite Unseen corrigé.</strong> Le fichier de domaines d’origine a été remplacé par une section précise et versionnée. Le calcul porte sur les notes avec URL.</li>

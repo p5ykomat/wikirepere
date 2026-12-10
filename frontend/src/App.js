@@ -1,131 +1,53 @@
-// File: src/App.js
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import ConfigurationPage from './components/ConfigurationPage';
-import ResultsSection from './components/ResultsPage';
-import Layout from './components/Layout';
+import ResultsPage from './components/ResultsPage';
 import MethodPage from './components/results/MethodPage';
-import './components/MainPage.css';
+import Layout from './components/Layout';
 
-const WikimetronApp = () => {
-  const [analysisState, setAnalysisState] = useState({
-    status: 'idle', // 'idle', 'loading', 'completed', 'error'
-    data: null,
-    results: null,
-    error: null,
-    progress: 0,
-    originalPages: null, // AJOUT : conserver les pages originales
-    analysisConfig: null // AJOUT : conserver la config d'analyse
-  });
+const initialState = { status: 'idle', results: null, error: null, progress: 0 };
 
+export default function App() {
+  const [analysis, setAnalysis] = useState(initialState);
   const resultsRef = useRef(null);
+  const setupRef = useRef(null);
 
-  // Fonction pour démarrer l'analyse - modifiée pour conserver les pages originales
-  const handleAnalysisStart = (analysisData) => {
-    setAnalysisState({
-      status: 'loading',
-      data: analysisData,
-      results: null,
-      error: null,
-      progress: 0,
-      originalPages: analysisData.pages, // AJOUT : conserver les URLs originales
-      analysisConfig: { // AJOUT : conserver la config pour les charts
-        startDate: analysisData.startDate,
-        endDate: analysisData.endDate
-      }
-    });
-
-    // Scroll vers la section résultats après un court délai
-    setTimeout(() => {
-      resultsRef.current?.scrollIntoView({ 
-        behavior: 'smooth',
-        block: 'start'
-      });
-    }, 100);
-  };
-
-  // Fonction pour mettre à jour les résultats
-  const handleAnalysisComplete = (results) => {
-    setAnalysisState(prev => ({
-      ...prev,
-      status: 'completed',
-      results,
-      progress: 100
-    }));
-  };
-
-  // Fonction pour gérer les erreurs
-  const handleAnalysisError = (error) => {
-    setAnalysisState(prev => ({
-      ...prev,
-      status: 'error',
-      error,
-      progress: 0
-    }));
-  };
-
-  // Fonction pour mettre à jour le progress
-  const handleProgressUpdate = (progress) => {
-    setAnalysisState(prev => ({
-      ...prev,
-      progress
-    }));
-  };
-
-  // Fonction pour reset l'analyse
-  const handleReset = () => {
-    setAnalysisState({
-      status: 'idle',
-      data: null,
-      results: null,
-      error: null,
-      progress: 0,
-      originalPages: null, // AJOUT
-      analysisConfig: null // AJOUT
-    });
-  };
-
-  // Fonction pour refaire une analyse (scroll vers le haut)
-  const handleNewAnalysis = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  function startAnalysis() {
+    setAnalysis({ ...initialState, status: 'loading' });
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
+  }
 
   if (window.location.pathname.replace(/\/$/, '') === '/methode') {
     return <Layout><MethodPage /></Layout>;
   }
 
   return (
-    <Layout 
-      pageTitle="SensiMeter Wikipedia" 
-      subtitle="Wikipedia Content Intelligence Platform"
-    >
-      <div className="main-page-container">
-        {/* Section Configuration */}
-        <div className="configuration-section">
-          <ConfigurationPage
-            onAnalysisStart={handleAnalysisStart}
-            onAnalysisComplete={handleAnalysisComplete}
-            onAnalysisError={handleAnalysisError}
-            onProgressUpdate={handleProgressUpdate}
-            isAnalyzing={analysisState.status === 'loading'}
-          />
-        </div>
+    <Layout>
+      <div className="wr-workbench" ref={setupRef}>
+        <section className="wr-intro" aria-labelledby="wr-home-title">
+          <h1 id="wr-home-title">Explorer l’activité d’un article Wikipédia</h1>
+          <p>Suivez ses modifications et ses consultations, examinez ses références et comparez ses chiffres à un corpus thématique.</p>
+          <dl className="wr-intro-index">
+            <div><dt>Chronologie</dt><dd>Consultations, modifications et annulations jour par jour.</dd></div>
+            <div><dt>Références</dt><dd>Sources citées et correspondances avec Cite Unseen.</dd></div>
+            <div><dt>Comparaison</dt><dd>Médianes et percentiles par thème.</dd></div>
+          </dl>
+        </section>
 
-        {/* Section Résultats */}
-        <div 
-          ref={resultsRef}
-          className={`results-section ${analysisState.status}`}
-        >
-          <ResultsSection 
-            analysisState={analysisState}
-            originalPages={analysisState.originalPages} // AJOUT : passer les pages originales
-            analysisConfig={analysisState.analysisConfig} // AJOUT : passer la config
-            onNewAnalysis={handleNewAnalysis}
-            onReset={handleReset}
-          />
-        </div>
+        <ConfigurationPage
+          isAnalyzing={analysis.status === 'loading'}
+          onAnalysisStart={startAnalysis}
+          onAnalysisComplete={results => setAnalysis({ ...initialState, status: 'completed', results, progress: 100 })}
+          onAnalysisError={error => setAnalysis({ ...initialState, status: 'error', error })}
+          onProgressUpdate={progress => setAnalysis(previous => ({ ...previous, progress }))}
+        />
+      </div>
+      <div ref={resultsRef} className="wr-results-anchor">
+        <ResultsPage
+          analysisState={analysis}
+          onNewAnalysis={() => setupRef.current?.scrollIntoView({ block: 'start' })}
+          onReset={() => setAnalysis(initialState)}
+        />
       </div>
     </Layout>
   );
-};
-
-export default WikimetronApp;
+}
