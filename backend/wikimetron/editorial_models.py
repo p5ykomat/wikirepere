@@ -31,7 +31,8 @@ MINILM_REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
 MINILM = "paraphrase-multilingual-MiniLM-L12-v2"
 MAX_PASSAGES_PER_PAGE = 6
 MAX_PAIRS = 5
-MAX_TALK_DIFFS = 2
+MAX_TALK_THREADS = 4
+MAX_TALK_DIFFS = 8
 RELATIONS = {"equivalent", "related", "contradiction", "uncertain"}
 
 
@@ -200,27 +201,33 @@ def discussion_summary(page):
     source = {"model": QWEN, "license": "Apache-2.0", "source": QWEN_DOC}
     wiki = f"https://{page['language']}.wikipedia.org"
     discussion = page.get("attention", {}).get("discussion", {})
-    threads = discussion.get("threads", [])[:MAX_TALK_DIFFS]
+    threads = discussion.get("threads", [])[:MAX_TALK_THREADS]
+    candidates = [
+        (thread["title"], example)
+        for group in zip_longest(*(thread.get("examples") or [thread] for thread in threads))
+        for thread, example in zip(threads, group)
+        if example is not None
+    ][:MAX_TALK_DIFFS]
     snippets = []
-    for thread in threads:
-        if not isinstance(thread.get("revision_id"), int) or not isinstance(thread.get("parent_id"), int):
+    for title, example in candidates:
+        if not isinstance(example.get("revision_id"), int) or not isinstance(example.get("parent_id"), int):
             continue
         try:
             result = request_json(wiki + "/w/api.php", params={
                 "action": "compare", "format": "json", "formatversion": 2, "maxlag": 5,
-                "fromrev": thread["parent_id"], "torev": thread["revision_id"], "prop": "diff",
+                "fromrev": example["parent_id"], "torev": example["revision_id"], "prop": "diff",
             }, attempts=1)
             added = added_passages(result["compare"]["body"], discussion=True)
         except (SourceError, KeyError, TypeError, ValueError):
             continue
         text = " ".join(added)[:600]
         if text:
-            snippets.append({"id": len(snippets) + 1, "title": thread["title"], "text": text, "url": thread["diff"]})
+            snippets.append({"id": len(snippets) + 1, "title": title, "text": text, "url": example["diff"]})
     if not snippets:
         return {**source, "status": "unavailable" if threads else "not_applicable", "items": []}
     try:
         points = qwen(
-            'Résume seulement les arguments éditoriaux explicites dans ces extraits, en 3 points maximum. '
+            'Résume seulement les arguments éditoriaux explicites dans ces extraits, en 5 points maximum. '
             'Attribue les positions aux échanges sans reproduire les signatures, noms de comptes ou coordonnées. '
             'Retourne {"points":[{"summary":"phrase courte","evidence":[1]}]}. '
             'Si les extraits ne permettent aucune synthèse utile, retourne {"points":[]}.',
@@ -229,7 +236,7 @@ def discussion_summary(page):
         if not isinstance(points, list):
             raise ValueError("format des points invalide")
         checked = []
-        for point in points[:3]:
+        for point in points[:5]:
             ids = point["evidence"]
             summary = point["summary"]
             if not isinstance(ids, list) or not isinstance(summary, str) or not summary.strip() or len(summary) > 400:
@@ -241,8 +248,10 @@ def discussion_summary(page):
             ]})
     except (SourceError, KeyError, IndexError, ValueError, TypeError):
         return {**source, "status": "unavailable", "items": [], "diffs_read": len(snippets)}
-    return {**source, "status": "ok" if len(snippets) == len(threads) else "partial",
-            "items": checked, "diffs_read": len(snippets), "threads_selected": len(threads)}
+    return {**source, "status": "ok" if len(snippets) == len(candidates) else "partial",
+            "items": checked, "diffs_read": len(snippets), "threads_selected": len(threads),
+            "talk_edits": discussion.get("edits"), "talk_status": discussion.get("status"),
+            "talk_url": discussion.get("url")}
 
 
 def strings(value):

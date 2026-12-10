@@ -52,6 +52,9 @@ def analyze_attention(page, lang, rows, history_status, include_recent):
         cite = {**measure_references(html, snapshot), "status": "ok", "article_revision": revision,
                 "source_revision": snapshot.revision, "source_fetched_at": snapshot.fetched_at,
                 "source_stale": time() - snapshot.fetched_at >= 86400}
+    english_matches = {
+        row["id"]: row["urls"] for row in cite.get("references", [])
+    }
 
     discussions, ods_url = {}, None
     if lang == "fr" and (notes or rows):
@@ -74,6 +77,11 @@ def analyze_attention(page, lang, rows, history_status, include_recent):
         section["notes_with_urls"] = len(note_ids)
         section["discussed"] = [{"note": note, **item} for note in note_ids for item in evidence[note][0]]
         section["blocked"] = [{"note": note, **item} for note in note_ids for item in evidence[note][1]]
+        section["cite_unseen"] = [
+            {"note": note, "domain": host(http_url(url)), "list": "Cite Unseen · Wikipédia en anglais",
+             "source": f"https://meta.wikimedia.org/w/index.php?oldid={snapshot.revision}#enRspBlacklisted"}
+            for note in note_ids for url in english_matches.get(note, [])
+        ]
         section["reverted_additions"] = reverted_counts[section["anchor"]]
     candidates = [url for item in diffs["items"] for url in item["urls"]]
     for note, (discussed, blocked) in evidence.items():
@@ -83,7 +91,7 @@ def analyze_attention(page, lang, rows, history_status, include_recent):
     if diffs["status"] == "ok" and reverted_counts[None]:
         diffs["status"] = "partial"
     return {
-        "status": "ok", "article_url": article_url, "sections": sections,
+        "status": "ok", "article_url": article_url, "sections": sections, "cite_unseen_status": cite["status"],
         "reference_urls": sorted({url.geturl() for links in notes.values() for url in links}), "diffs": diffs, "current_mentions": mentions,
         "requests_status": "ok" if lang == "fr" else "not_applicable",
         "discussion_status": "ok" if ods_url else ("not_applicable" if lang != "fr" or not notes and not rows else "unavailable"),

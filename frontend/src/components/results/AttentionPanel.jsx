@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 
 const countNotes = entries => new Set(entries.map(entry => entry.note)).size;
-const hasFact = section => section.discussed.length || section.blocked.length ||
+const flaggedNotes = section => [...section.blocked, ...(section.cite_unseen || [])];
+const hasFact = section => flaggedNotes(section).length ||
   section.requests.length || section.reverted_additions;
 const when = item => item.date.replace('T', ' ').replace('Z', ' UTC');
 
-function Cell({ value, status, denominator }) {
+function Cell({ value, status, denominator, neutral = false }) {
   const unknown = denominator === 0 || status === 'unavailable' || status === 'not_applicable';
   const label = denominator === 0 ? 'Sans URL' : status === 'not_applicable' ? 'Hors périmètre' : 'Indisponible';
-  const level = unknown ? 'unknown' : value >= 3 ? 'high' : value ? 'some' : 'none';
+  const level = unknown ? 'unknown' : neutral ? 'neutral' : denominator != null && value ? 'some' :
+    value >= 3 ? 'high' : value ? 'some' : 'none';
   return <td className={'wr-attention-cell wr-attention-' + level}>
     {unknown ? label : <>
-      <strong>{value}</strong>{denominator != null && <span> / {denominator}</span>}
+      <strong>{denominator == null ? value : percent.format(value / denominator)}</strong>
+      {denominator != null && <small className="wr-coverage">{value} sur {denominator} notes avec lien</small>}
     </>}
   </td>;
 }
@@ -60,9 +63,9 @@ function AttentionOverview({ rhythm, discussion, facts, sections, date }) {
   return <>
     <dl className="wr-observations">
       <div>
-        <dt>Sections à examiner</dt>
+        <dt>Sections avec un signal repéré</dt>
         <dd><strong>{facts}<span> / {sections}</span></strong>
-          <small>Au moins un fait repéré dans la carte</small>
+          <small>Lien signalé par une liste, référence demandée ou ajout annulé repéré</small>
         </dd>
       </div>
       <div data-observed={resumptions.length > 0}>
@@ -104,8 +107,10 @@ export default function AttentionPanel({ article, repeatedLinks, multiple }) {
   const { sections, diffs, block_lists: lists } = attention;
   const flaggedSections = sections.filter(hasFact);
   const shownSections = allSections || flaggedSections.length === 0 ? sections : flaggedSections;
-  const blockStatus = !lists.some(list => list.source) ? 'unavailable' :
-    lists.every(list => list.status === 'ok') ? 'ok' : 'partial';
+  const listAvailable = lists.some(list => list.source);
+  const citeAvailable = attention.cite_unseen_status === 'ok';
+  const blockStatus = !listAvailable && !citeAvailable ? 'unavailable' :
+    citeAvailable && lists.length > 0 && lists.every(list => list.status === 'ok') ? 'ok' : 'partial';
   const reverted = diffs.items.filter(item => item.kind === 'reverted');
   const recent = diffs.items.filter(item => item.kind === 'recent');
   const mappedDiffs = reverted.filter(item => item.section !== null && item.extract);
@@ -120,7 +125,7 @@ export default function AttentionPanel({ article, repeatedLinks, multiple }) {
     <p>Repérez les sections à examiner, puis ouvrez les références, les modifications et les échanges associés.</p>
     <AttentionOverview rhythm={attention.rhythm} discussion={attention.discussion} date={article.collected_at}
       sections={sections.length} facts={flaggedSections.length} />
-    <p className="wr-coverage">Intensité par colonne : 0, 1 à 2, 3 ou plus. Les fractions comptent les notes concernées parmi les notes avec URL.</p>
+    <p className="wr-coverage">Les pourcentages portent sur les notes de la section qui contiennent un lien. Chaque note compte une fois par colonne.</p>
     {flaggedSections.length > 0 && flaggedSections.length < sections.length && (
       <div className="wr-section-filter">
         <p>{shownSections.length} sections affichées sur {sections.length}</p>
@@ -131,13 +136,14 @@ export default function AttentionPanel({ article, repeatedLinks, multiple }) {
     )}
     <div className="wr-table-wrap" role="region" aria-label="Mesures par section" tabIndex={0}>
       <table>
-        <thead><tr><th scope="col">Section</th><th scope="col">Sources discutées</th>
-          <th scope="col">Règles de blocage{blockStatus === 'partial' && <small className="wr-coverage">Couverture partielle</small>}</th><th scope="col">Références demandées</th>
+        <thead><tr><th scope="col">Section</th>
+          <th scope="col">Notes avec un lien signalé<small className="wr-coverage">Listes de blocage ou Cite Unseen (Wikipédia en anglais){blockStatus === 'partial' && ' · Couverture partielle'}</small></th>
+          <th scope="col">Notes citant un site de l’Observatoire<small className="wr-coverage">Voir l’avis de la communauté dans les preuves</small></th><th scope="col">Références demandées</th>
           <th scope="col">Ajouts annulés repérés{diffs.status === 'partial' && <small className="wr-coverage">Couverture partielle</small>}</th></tr></thead>
         <tbody>{shownSections.map(section => <tr key={section.anchor}>
           <th scope="row"><a href={attention.article_url + (section.anchor ? '#' + encodeURIComponent(section.anchor) : '')}>{section.title}</a></th>
-          <Cell value={countNotes(section.discussed)} denominator={section.notes_with_urls} status={attention.discussion_status} />
-          <Cell value={countNotes(section.blocked)} denominator={section.notes_with_urls} status={blockStatus} />
+          <Cell value={countNotes(flaggedNotes(section))} denominator={section.notes_with_urls} status={blockStatus} />
+          <Cell value={countNotes(section.discussed)} denominator={section.notes_with_urls} status={attention.discussion_status} neutral />
           <Cell value={section.requests.length} status={attention.requests_status} />
           <Cell value={section.reverted_additions} status={diffs.status} />
         </tr>)}</tbody>
@@ -151,11 +157,13 @@ export default function AttentionPanel({ article, repeatedLinks, multiple }) {
         {withCurrentBlock > 0 && <p>{withCurrentBlock} sur {article.blocks.registered_editors} comptes enregistrés actifs sont bloqués au moment du relevé.</p>}
         {withPastBlock > 0 && <p>{withPastBlock} sur {history.covered_editors} comptes vérifiés ont un événement de blocage jusqu’à la fin de la période. Le journal renseigne sur les comptes et leur blocage, tandis que les diffs documentent les modifications.</p>}
       </div>}
-      {sections.filter(section => section.discussed.length || section.blocked.length || section.requests.length)
+      {sections.filter(section => section.discussed.length || flaggedNotes(section).length || section.requests.length)
         .map(section => <div key={section.anchor}>
           <h4>{section.title}</h4>
-          {(section.discussed.length > 0 || section.blocked.length > 0) &&
-            <EvidenceList records={[...section.discussed, ...section.blocked]} articleUrl={attention.article_url} />}
+          {flaggedNotes(section).length > 0 && <><p>Liens signalés par une liste</p>
+            <EvidenceList records={flaggedNotes(section)} articleUrl={attention.article_url} /></>}
+          {section.discussed.length > 0 && <><p>Avis de l’Observatoire des sources</p>
+            <EvidenceList records={section.discussed} articleUrl={attention.article_url} /></>}
           {section.requests.length > 0 && <ul>{section.requests.map((request, index) =>
             <li key={index}>Référence demandée : {request}</li>)}</ul>}
         </div>)}
@@ -177,20 +185,18 @@ export default function AttentionPanel({ article, repeatedLinks, multiple }) {
       </details>}
     </details>
 
-    <details>
-      <summary>Liens retrouvés sur plusieurs articles</summary>
+    {multiple && <details>
+      <summary>Mêmes adresses ajoutées dans les articles analysés</summary>
       {links.length > 0 ? <ul>{links.map(group => <li key={group.kind + group.url}>
         <strong>{group.url}</strong> · {group.kind === 'reverted' ? 'Ajouts annulés' : 'Modifications récentes'}
         <ul>{group.articles.map(page => <li key={page.wiki + page.title}>
           {page.title} ({page.wiki}) · {page.diffs.map(item => <React.Fragment key={item.diff}><a href={item.diff}>{when(item)}</a>{' '}</React.Fragment>)}
         </li>)}</ul>
-      </li>)}</ul> : <p>{multiple
-        ? 'Aucune adresse identique dans les ajouts examinés de cet article et des autres articles analysés.'
-        : 'Ajoutez plusieurs articles à la même analyse pour rechercher des adresses identiques dans leurs ajouts examinés.'}</p>}
-    </details>
+      </li>)}</ul> : <p>Aucune adresse identique dans les modifications examinées de cet article et des autres articles analysés.</p>}
+    </details>}
     {attention.current_mentions?.length > 0 && <details>
-      <summary>Autres articles qui citent ces liens aujourd’hui</summary>
-      <p>Adresses recherchées dans les liens actuellement indexés sur cette Wikipédia.</p>
+      <summary>Où retrouver certains liens sur Wikipédia ?</summary>
+      <p>Recherche de quelques adresses repérées dans les notes ou les ajouts examinés. Les résultats proviennent de l’index actuel des liens, à la date du relevé.</p>
       <ul>{attention.current_mentions.map(item => <li key={item.url}>
         <strong>{item.url}</strong>
         {item.status === 'unavailable' ? <p>Recherche indisponible.</p> :

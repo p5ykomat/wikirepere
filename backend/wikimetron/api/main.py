@@ -2,7 +2,9 @@
 from fastapi import FastAPI, BackgroundTasks, HTTPException
 from threading import Lock
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+import csv
+import io
 from pydantic import BaseModel
 from typing import List, Optional, Dict
 import uuid
@@ -177,7 +179,7 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1}
+    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 2}
 
 # ────────────────────────────────────────────────────────────────────
 # ENDPOINTS PRINCIPAUX (multi-lang)
@@ -192,11 +194,23 @@ async def reference_period():
 
 
 @app.get("/api/corpora/{key}")
-def corpus_snapshot(key: str):
+def corpus_snapshot(key: str, format: str = "json"):
     dataset = load_corpus()
     group = (dataset or {}).get("groups", {}).get(key)
     if group is None:
         raise HTTPException(status_code=404, detail="Corpus introuvable")
+    if format == "csv":
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream, delimiter=";")
+        writer.writerow(["Titre", "URL", "Taille (octets)"])
+        for member in group.get("members", []):
+            title = member["title"]
+            if title.lstrip().startswith(("=", "+", "-", "@")):
+                title = "'" + title
+            writer.writerow([title, f'https://fr.wikipedia.org/?curid={int(member["page_id"])}', member.get("bytes")])
+        return Response("\ufeff" + stream.getvalue(), media_type="text/csv", headers={
+            "Content-Disposition": f'attachment; filename="wikirepere-{key}.csv"',
+        })
     response = {name: dataset.get(name) for name in
                 ("schema", "edition", "dataset_id", "source", "source_url", "sampled_at", "seed", "period")}
     response.update(topic=key, **group)

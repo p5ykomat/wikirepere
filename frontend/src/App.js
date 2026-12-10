@@ -6,6 +6,7 @@ import Layout from './components/Layout';
 
 const initialState = { status: 'idle', results: null, error: null, progress: 0, selectedArticle: 0 };
 const reportStorageKey = 'wikirepere:report:v1';
+const scrollStorageKey = 'wikirepere:report-scroll:v1';
 
 function restoreAnalysis() {
   try {
@@ -30,6 +31,7 @@ export default function App() {
   const [analysis, setAnalysis] = useState(() => isMethodPage ? initialState : restoreAnalysis());
   const resultsRef = useRef(null);
   const setupRef = useRef(null);
+  const runAnalysisRef = useRef(null);
 
   useEffect(() => {
     if (isMethodPage) return;
@@ -48,9 +50,35 @@ export default function App() {
   }, [analysis.status, analysis.results, analysis.selectedArticle, isMethodPage]);
 
   useEffect(() => {
-    if (analysis.status === 'completed' && window.location.hash === '#resultats') {
-      resultsRef.current?.scrollIntoView({ block: 'start' });
+    if (analysis.status !== 'completed') return;
+    function saveScroll() {
+      try {
+        window.sessionStorage.setItem(scrollStorageKey, String(window.scrollY));
+      } catch {
+        // Browser scrolling still works when storage is disabled.
+      }
     }
+
+    const navigationType = window.performance.getEntriesByType('navigation')[0]?.type;
+    const frame = requestAnimationFrame(() => {
+      if (navigationType === 'back_forward') {
+        try {
+          const value = window.sessionStorage.getItem(scrollStorageKey);
+          if (value !== null && Number.isFinite(Number(value))) {
+            window.scrollTo({ top: Number(value), behavior: 'instant' });
+            return;
+          }
+        } catch {
+          // Use the report anchor when available.
+        }
+      }
+      if (window.location.hash === '#resultats') resultsRef.current?.scrollIntoView({ block: 'start' });
+    });
+    window.addEventListener('pagehide', saveScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pagehide', saveScroll);
+    };
   }, [analysis.status]);
 
   function startAnalysis() {
@@ -76,6 +104,7 @@ export default function App() {
         </section>
 
         <ConfigurationPage
+          runAnalysisRef={runAnalysisRef}
           isAnalyzing={analysis.status === 'loading'}
           onAnalysisStart={startAnalysis}
           onAnalysisComplete={results => setAnalysis({ ...initialState, status: 'completed', results, progress: 100 })}
@@ -86,6 +115,7 @@ export default function App() {
       <div id="resultats" ref={resultsRef} className="wr-results-anchor">
         <ResultsPage
           analysisState={analysis}
+          onCorpusPeriod={period => runAnalysisRef.current(analysis.results.pages, period, Boolean(analysis.results.enrichments))}
           onArticleSelect={selectedArticle => setAnalysis(previous => ({ ...previous, selectedArticle }))}
           onNewAnalysis={() => setupRef.current?.scrollIntoView({ block: 'start' })}
           onReset={() => setAnalysis(initialState)}

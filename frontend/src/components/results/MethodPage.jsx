@@ -25,8 +25,10 @@ export default function MethodPage() {
       <section className="wr-panel">
         <h3>Lire la carte d’attention</h3>
         <dl>
-          <dt>Sources discutées et liens soumis à une règle</dt>
-          <dd>Sur Wikipédia en français, les notes avec URL sont rapprochées des domaines explicitement indiqués dans l’Observatoire des sources. Chaque correspondance ouvre la discussion ou la règle publique. Les listes de domaines actuelles et les règles anti-spam simples sont lues séparément. La couverture signale les règles complexes écartées.</dd>
+          <dt>Notes avec un lien signalé</dt>
+          <dd>Le pourcentage indique la part des notes avec une adresse qui correspond à une règle de blocage examinée ou à la section Cite Unseen issue de Wikipédia en anglais. Une note présente dans plusieurs listes compte une fois. Les preuves indiquent les listes et règles correspondantes.</dd>
+          <dt>Notes citant un site de l’Observatoire des sources</dt>
+          <dd>Sur Wikipédia en français, le second pourcentage compte les notes qui citent un site répertorié dans l’Observatoire. La fiche de la communauté donne l’avis et son contexte. La présence d’une fiche ne présume pas de cet avis.</dd>
           <dt>Références demandées</dt>
           <dd>WikiRepère relève les balises visibles « référence nécessaire » de la version de l’article au moment de la collecte. Une note réutilisée peut compter dans plusieurs sections.</dd>
           <dt>Rythme éditorial</dt>
@@ -64,7 +66,7 @@ export default function MethodPage() {
           <dt>Passages identiques et passages proches</dt>
           <dd>WikiRepère examine jusqu’à six passages de lignes ajoutées puis annulées par article. Il repère les répétitions exactes entre articles, après normalisation de la casse et des espaces. MiniLM compare ensuite le sens des passages. Si MiniLM est indisponible, la sélection utilise les mots en commun. Le score de proximité sert à classer les dossiers à lire.</dd>
           <dt>Relation proposée et synthèse des échanges</dt>
-          <dd>Qwen sur Lift Wing classe jusqu’à cinq paires parmi même affirmation, même sujet, contradiction possible et incertain. Il propose aussi une synthèse à partir des deux premiers fils par nombre de modifications, lorsqu’un diff public exploitable est disponible. Les liens permettent de relire chaque proposition. La synthèse couvre ces extraits, avec leurs limites.</dd>
+          <dd>Qwen sur Lift Wing classe jusqu’à cinq paires parmi même affirmation, même sujet, contradiction possible et incertain. Pour chaque article, il peut aussi résumer jusqu’à huit modifications publiques dans les quatre fils les plus actifs disposant d’extraits exploitables. Le rapport donne les liens et la taille de l’échantillon.</dd>
           <dt>Références et signaux Enterprise</dt>
           <dd>Pour Wikipédia en français, les références structurées sont comparées à révision identique avec les notes MediaWiki. Les prédictions disponibles concernent la révocation d’une modification, le retrait d’une référence et le besoin de citations. Elles renseignent sur la révision indiquée.</dd>
           <dt>Licences et données</dt>

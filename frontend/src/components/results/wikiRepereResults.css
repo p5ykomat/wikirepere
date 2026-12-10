@@ -100,6 +100,7 @@
 .wr-observations small { color: #425760; line-height: 1.35; }
 .wr-observations meter { width: 100%; }
 .wr-attention-none { background: #edf5f1; color: #264139; }
+.wr-attention-neutral { background: var(--wr-surface, #f3f5f7); color: inherit; }
 .wr-attention-some { background: #fff0d6; color: #5b3b0f; }
 .wr-attention-high { background: #f8d2c8; color: #64291e; }
 .wr-loading {

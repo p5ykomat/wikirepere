@@ -259,6 +259,12 @@ def analyze_article(title, lang, start, end, *, collect_details=True):
     tag_rows = [row for row in history if isinstance(row.get("tags"), list)]
     reverted = Counter(row["timestamp"][:10] for row in tag_rows if "mw-reverted" in row["tags"])
     reverts = Counter(row["timestamp"][:10] for row in tag_rows if REVERT_ACTIONS.intersection(row["tags"]))
+    revert_examples = {}
+    for row in tag_rows:
+        if REVERT_ACTIONS.intersection(row["tags"]):
+            examples = revert_examples.setdefault(row["timestamp"][:10], [])
+            if len(examples) < 3 and isinstance(row.get("revid"), int):
+                examples.append(row["revid"])
     tags_status = revision_status if len(tag_rows) == len(history) else "partial"
     if collect_details:
         kinds, concentration, blocks = blocks_and_authors(history, lang, revision_status, end)
@@ -286,7 +292,8 @@ def analyze_article(title, lang, start, end, *, collect_details=True):
         {"day": day, "views": pageviews.get(day),
          "edits": edits[day] if history_complete and day < str(today_utc) else edits.get(day),
          "edits_tagged_reverted": reverted[day] if tags_status == "ok" else reverted.get(day),
-         "revert_actions": reverts[day] if tags_status == "ok" else reverts.get(day)}
+         "revert_actions": reverts[day] if tags_status == "ok" else reverts.get(day),
+         "revert_examples": revert_examples.get(day, [])}
         for day in days
     ]
     attention["rhythm"] = editorial_rhythm(

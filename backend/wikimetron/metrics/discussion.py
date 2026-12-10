@@ -9,19 +9,29 @@ SECTION = re.compile(r"^/\*\s*(.*?)\s*\*/")
 
 def summarize_discussion(rows, status, title, wiki):
     counts = Counter()
+    excerpts = {}
     latest = {}
     for row in rows:
         marker = SECTION.match(row.get("comment", ""))
         if marker and marker[1]:
             name = marker[1]
             counts[name] += 1
-            if name not in latest:
-                latest[name] = row
+            latest.setdefault(name, row)
+            examples = excerpts.setdefault(name, [])
+            if len(examples) < 3 and isinstance(row.get("parentid"), int) and row["parentid"] > 0:
+                examples.append({
+                    "revision_id": row["revid"], "parent_id": row["parentid"],
+                    "diff": f'{wiki}/w/index.php?diff={row["revid"]}',
+                })
+    threads = []
+    for name, count in counts.most_common():
+        examples = excerpts[name]
+        row = latest[name]
+        threads.append({"title": name, "edits": count, "revision_id": row["revid"],
+                        "parent_id": row.get("parentid"), "diff": f'{wiki}/w/index.php?diff={row["revid"]}',
+                        "examples": examples})
     return {
         "status": status, "edits": len(rows) if status != "unavailable" else None,
         "with_section": counts.total(), "url": f"{wiki}/wiki/{quote(title.replace(' ', '_'))}",
-        "threads": [{"title": name, "edits": count,
-                     "revision_id": latest[name]["revid"], "parent_id": latest[name].get("parentid"),
-                     "diff": f'{wiki}/w/index.php?diff={latest[name]["revid"]}'}
-                    for name, count in counts.most_common()],
+        "threads": threads,
     }

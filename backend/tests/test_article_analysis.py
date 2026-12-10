@@ -34,7 +34,7 @@ def test_empty_history_and_failed_views_are_different(monkeypatch):
 def test_revert_tags_distinguish_edit_from_revert_action(monkeypatch):
     monkeypatch.setattr(a, "metadata", lambda *args: {"title": "Article", "pageid": 11})
     rows = [{"timestamp": "2026-09-08T02:05:00Z", "tags": ["mw-reverted"]},
-            {"timestamp": "2026-09-08T02:06:00Z", "tags": ["mw-undo"]}]
+            {"timestamp": "2026-09-08T02:06:00Z", "tags": ["mw-undo"], "revid": 42}]
     monkeypatch.setattr(a, "revisions", lambda *args: (rows, "ok", None))
     monkeypatch.setattr(a, "views", lambda *args: ({"2026-09-08": 0}, "ok", None))
     monkeypatch.setattr(a, "protection_events", lambda *args: ([], "ok", None))
@@ -43,7 +43,8 @@ def test_revert_tags_distinguish_edit_from_revert_action(monkeypatch):
     result = a.analyze_article("Article", "fr", date(2026, 9, 8), date(2026, 9, 8))
     assert result["stats"]["reverted_edit_share"]["value"] == .5
     assert result["timeline"][0] == {
-        "day": "2026-09-08", "views": 0, "edits": 2, "edits_tagged_reverted": 1, "revert_actions": 1
+        "day": "2026-09-08", "views": 0, "edits": 2, "edits_tagged_reverted": 1,
+        "revert_actions": 1, "revert_examples": [42]
     }
 
 

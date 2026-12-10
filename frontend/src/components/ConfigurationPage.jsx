@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { API_BASE } from '../services/api';
 
 const LANGUAGES = {
@@ -93,7 +93,7 @@ function ArticleField({ row, position, update, remove }) {
 }
 
 export default function ConfigurationPage({
-  isAnalyzing, onAnalysisStart, onAnalysisComplete, onAnalysisError, onProgressUpdate,
+  isAnalyzing, onAnalysisStart, onAnalysisComplete, onAnalysisError, onProgressUpdate, runAnalysisRef,
 }) {
   const [rows, setRows] = useState([{ id: 1, value: '', language: 'fr' }]);
   const [period, setPeriod] = useState(() => lastDays(90));
@@ -119,13 +119,13 @@ export default function ConfigurationPage({
     setRows(current => current.map(row => row.id === id ? { ...row, [field]: value } : row));
   }
 
-  async function submit(event) {
-    event.preventDefault();
+  async function submit(event, request = { rows, period, enrichments }) {
+    event?.preventDefault();
     let pages;
     try {
-      pages = rows.filter(row => row.value.trim()).map(articleUrl);
+      pages = request.rows.filter(row => row.value.trim()).map(articleUrl);
       if (!pages.length) throw new Error('Indiquez au moins un article.');
-      if (period.start > period.end) throw new Error('La date de début doit précéder ou égaler la date de fin.');
+      if (request.period.start > request.period.end) throw new Error('La date de début doit précéder ou égaler la date de fin.');
     } catch (validation) {
       setError(validation.message);
       return;
@@ -140,7 +140,7 @@ export default function ConfigurationPage({
       const response = await fetch(`${API_BASE}/api/analyze`, {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pages, start_date: period.start, end_date: period.end, enrichments }),
+        body: JSON.stringify({ pages, start_date: request.period.start, end_date: request.period.end, enrichments: request.enrichments }),
       });
       const task = await response.json();
       if (!response.ok) throw new Error(typeof task.detail === 'string' ? task.detail : 'Vérifiez les articles et les dates.');
@@ -169,6 +169,16 @@ export default function ConfigurationPage({
       if (!controller.signal.aborted) onAnalysisError(failure.message);
     }
   }
+
+  useImperativeHandle(runAnalysisRef, () => (articles, dates, includeEnrichments) => {
+    const newRows = articles.map(article => ({
+      id: nextId.current++, value: article.article_url || article.title, language: article.language,
+    }));
+    setRows(newRows);
+    setPeriod(dates);
+    setEnrichments(includeEnrichments);
+    return submit(null, { rows: newRows, period: dates, enrichments: includeEnrichments });
+  });
 
   return (
     <form className="wr-setup" aria-labelledby="wr-setup-title" onSubmit={submit}>

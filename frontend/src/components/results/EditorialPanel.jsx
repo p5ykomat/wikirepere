@@ -60,8 +60,8 @@ const signalLabels = {
 
 function Enterprise({ result }) {
   if (!result) return null;
-  return <section className="wr-panel wr-editorial-subpanel" aria-label="Données de Wikimédia Enterprise">
-    <h4>Références et signaux Enterprise</h4>
+  return <details className="wr-panel wr-editorial-subpanel">
+    <summary>Données techniques de Wikimédia Enterprise</summary>
     {result.status !== 'ok' && <p>{statuses[result.status] || result.status}</p>}
     {result.status === 'revision_mismatch' && <p>Révision Enterprise {result.revision} · Révision analysée {result.expected_revision}</p>}
     {result.references != null && <p>{result.references} références structurées · révision {result.revision}</p>}
@@ -79,35 +79,45 @@ function Enterprise({ result }) {
     </ul>}
     {result.status === 'ok' && Object.keys(result.signals || {}).length === 0 && <p>Aucun score publié pour cette révision.</p>}
     {result.source && <a href={result.source}>Documentation Enterprise</a>}
-  </section>;
+  </details>;
 }
 
 function Discussion({ result }) {
   if (!result) return null;
   return <section className="wr-panel wr-editorial-subpanel" aria-label="Synthèse de discussion">
-    <h4>Discussion · synthèse Lift Wing</h4>
+    <h3>Synthèse de la discussion par Qwen</h3>
     {result.status !== 'ok' && <p>{statuses[result.status] || result.status}</p>}
-    {result.diffs_read != null && <p>{result.diffs_read} diffs publics utilisés</p>}
+    {result.diffs_read != null && <p>Cette synthèse repose sur {result.diffs_read} modification{result.diffs_read === 1 ? '' : 's'} publique{result.diffs_read === 1 ? '' : 's'}
+      {result.talk_edits != null && ` sur ${result.talk_edits} relevée${result.talk_edits === 1 ? '' : 's'} dans la période`}
+      {result.threads_selected != null && `, dans ${result.threads_selected} fil${result.threads_selected === 1 ? '' : 's'} sélectionné${result.threads_selected === 1 ? '' : 's'}`}. Pour l’ensemble des échanges, consultez la page de discussion.</p>}
     {result.items?.length > 0 ? <ul>{result.items.map((item, index) => <li key={index}>
       <p>{item.text}</p>
       <ul>{item.evidence.map(evidence => <li key={evidence.url}><a href={evidence.url}>{evidence.title}</a></li>)}</ul>
     </li>)}</ul> : result.status === 'ok' && <p>Aucun argument éditorial explicite dans cet échantillon.</p>}
-    {result.source && <a href={result.source}>Modèle et documentation</a>}
+    {result.talk_url && <a href={result.talk_url}>Ouvrir la discussion complète</a>}
   </section>;
 }
 
-export default function EditorialPanel({ result, article }) {
-  if (!result) return null;
-  const page = result.articles.find(item => item.page_id === article?.page_id && item.language === article?.language);
+export default function EditorialPanel({ result, article, pages }) {
+  if (article) {
+    const page = result?.articles.find(item => item.page_id === article.page_id && item.language === article.language);
+    return page ? <section className="wr-editorial" aria-label="Analyses complémentaires de l’article">
+      <Discussion result={page.discussion} /><Enterprise result={page.enterprise} />
+    </section> : null;
+  }
+  if (!result) return <section className="wr-panel"><h3>Comparer les articles</h3>
+    <p>Pour rechercher des passages communs, activez les analyses complémentaires avant de lancer une nouvelle analyse.</p>
+  </section>;
   const claims = result.claims;
   return <section className="wr-editorial" aria-labelledby="wr-editorial-title">
     <header className="wr-editorial-header">
-      <div><h3 id="wr-editorial-title">Ce qui circule entre les articles</h3>
-        <p>Ajouts annulés comparés sur les articles de cette analyse.</p></div>
+      <div><h3 id="wr-editorial-title">Comparer les articles</h3>
+        <p>{pages.map(page => page.title).join(' · ')}</p>
+        <p>Le modèle compare automatiquement les passages ajoutés puis annulés sur la période.</p></div>
       <a href="/methode#analyses-complementaires">Comment lire ces résultats</a>
     </header>
     <dl className="wr-editorial-inline wr-editorial-totals">
-      <div><dt>Passages comparés</dt><dd>{result.passages}</dd></div>
+      <div><dt>Extraits analysables</dt><dd>{result.passages}</dd></div>
       <div><dt>Articles avec passages</dt><dd>{result.articles_with_passages}</dd></div>
       <div><dt>Paires identiques</dt><dd>{result.exact_count}</dd></div>
       <div><dt>Paires proposées à la lecture</dt><dd>{claims.items?.length || 0}</dd></div>
@@ -116,15 +126,16 @@ export default function EditorialPanel({ result, article }) {
       <summary>Comment lire la carte</summary>
       <p>Les passages identiques viennent des diffs. MiniLM propose des rapprochements à partir du texte. Lift Wing indique une relation possible. Ouvrez les deux diffs pour vérifier le contexte et l’attribution.</p>
     </details>
-    {result.articles_with_passages < 2 && <p>Pour comparer les articles, lancez une analyse avec plusieurs pages qui ont des ajouts annulés sur la période.</p>}
+    {result.articles_with_passages < 2 && <p>La collecte a trouvé des extraits exploitables sur {result.articles_with_passages} article{result.articles_with_passages === 1 ? '' : 's'}. Il en faut sur au moins deux pour les comparer. Vous pouvez élargir la période dans le formulaire.</p>}
     {result.exact.length > 0 && <details open><summary>Passages identiques entre articles</summary><PairList pairs={result.exact} exact /></details>}
     {result.articles_with_passages >= 2 && <details open>
       <summary>Rapprochements et relation proposée</summary>
-      <p>{claims.selection === 'minilm' ? 'Paires proposées par MiniLM et comparées par Qwen sur Lift Wing.'
-        : 'Paires proposées par rapprochement des mots et comparées par Qwen sur Lift Wing.'}</p>
+      <p>{claims.selection === 'minilm' ? 'MiniLM rapproche les passages qui se ressemblent.' :
+        'Les passages sont rapprochés à partir des mots qu’ils ont en commun.'}
+        {' '}Qwen propose une interprétation du lien entre les passages retenus.</p>
       {claims.status !== 'ok' && <p>{statuses[claims.status] || claims.status}</p>}
+      {claims.status === 'ok' && !claims.items?.length && <p>Aucun rapprochement retenu entre les extraits examinés.</p>}
       <PairList pairs={claims.items || []} />
     </details>}
-    {page && <div className="wr-editorial-proof-grid"><Enterprise result={page.enterprise} /><Discussion result={page.discussion} /></div>}
   </section>;
 }

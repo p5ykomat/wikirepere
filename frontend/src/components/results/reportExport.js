@@ -52,6 +52,7 @@ export function csvReport(report) {
           ['sources_discutees', section.discussed, attention.discussion_status],
           ['regles_de_blocage', section.blocked, !attention.block_lists.some(list => list.source) ? 'unavailable'
             : attention.block_lists.every(list => list.status === 'ok') ? 'ok' : 'partial'],
+          ['cite_unseen', section.cite_unseen || [], attention.cite_unseen_status === 'ok' ? 'ok' : 'unavailable'],
         ]) {
           const value = ['ok', 'partial'].includes(status) ? new Set(findings.map(item => item.note)).size : null;
           rows.push([...prefix, 'carte d’attention', null, key, value, status, section.notes_with_urls, null, label]);
