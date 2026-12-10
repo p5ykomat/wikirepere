@@ -119,12 +119,11 @@ const PageSelector = ({ pages, selectedIndices, comparisonMode, onSelectionChang
               {/* Header de la carte */}
               <div className="page-card-header">
                 <div className="page-number">#{index + 1}</div>
-                <div 
-                  className="sensitivity-indicator"
-                  style={{ backgroundColor: sensitivityColor }}
-                >
-                  {renderMetricValue(sensitivity)}
-                </div>
+                {process.env.REACT_APP_ENABLE_LEGACY_SCORE === 'true' && (
+                  <div className="sensitivity-indicator" style={{ backgroundColor: sensitivityColor }}>
+                    {renderMetricValue(sensitivity)}
+                  </div>
+                )}
               </div>
 
               {/* Titre de la page */}

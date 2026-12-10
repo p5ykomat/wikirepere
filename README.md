@@ -1,3 +1,16 @@
+# WikiRepère
+
+WikiRepère analyse l’activité éditoriale et les références d’articles de Wikipédia. Le premier référentiel compare des articles de Wikipédia en français.
+
+- [Exécution, tests et préparation de Toolforge](EXECUTION.md)
+- [Méthode et sources scientifiques](METHODE.md)
+- [Audit du projet amont](AUDIT.md)
+- [Vérification d’Enterprise depuis Toolforge](TOOLFORGE-ENTERPRISE.md)
+
+Le descriptif amont ci-dessous documente l’origine du fork. Le parcours de WikiRepère utilise le moteur descriptif commun et la fiche de résultats en français.
+
+---
+
 # Wikipedia Sensitivity Meter (WSM)
 ### Wikipedia Content Intelligence Platform
 

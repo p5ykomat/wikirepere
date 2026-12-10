@@ -17,11 +17,12 @@ const Layout = ({ children, pageTitle, subtitle, onBackToConfig }) => (
           >
             <img
               src="/prompt.png"
-              alt="Logo 1"
+              alt="Projet PROMPT"
               className="header-logo"
             />
           </a>
-          <h1 className="minimal-title">Wikipedia Sensitivity Meter</h1>
+          <h1 className="minimal-title">WikiRepère</h1>
+          <a className="barometer-link barometer-link-header" href="/methode">Comment ça marche ?</a>
           <a
             href={WIKI_BAROMETER_URL}
             target="_blank"
@@ -59,7 +60,7 @@ const Layout = ({ children, pageTitle, subtitle, onBackToConfig }) => (
           >
             <img
               src="/opsci-logo-hw.png"
-              alt="Logo 1"
+              alt="Projet PROMPT"
               className="footer-logo"
             />
           </a>
@@ -71,13 +72,13 @@ const Layout = ({ children, pageTitle, subtitle, onBackToConfig }) => (
           >
             <img
               src="/Wikimedia_France_logo_-_horizontal_-_white.svg.png"
-              alt="Logo 2"
+              alt="Wikimédia France"
               className="footer-logo footer-logo-2"
             />
           </a>
         </div>
         <p>
-          The PROMPT project has received funding from the European Commission under grant agreement CNECT/LC-02629302.
+          WikiRepère est un fork de Wikimetron 2.0. Le projet PROMPT à l’origine du code a reçu un financement de la Commission européenne (CNECT/LC-02629302).
         </p>
         <div className="footer-eu">
           <img

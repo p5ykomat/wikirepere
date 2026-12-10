@@ -59,33 +59,28 @@ const LANGUAGE_OPTIONS = [
 
 
 const QUICK_DATE_RANGES = [
-  { label: 'Last week', days: 7 },
-  { label: 'Last month', days: 30 },
-  { label: 'Last 3 months', days: 90 },
-  { label: 'Last 6 months', days: 180 },
-  { label: 'This year', months: 'year' },
-  { label: 'Last 12 months', months: 'last 12 months' }
+  { label: '7 derniers jours', days: 7 },
+  { label: '30 derniers jours', days: 30 },
+  { label: '90 derniers jours', days: 90 },
+  { label: '180 derniers jours', days: 180 },
+  { label: 'Cette année', months: 'year' },
+  { label: '12 derniers mois', months: 'last 12 months' }
 ];
 
 // ─────────────────────────────────────────────────────────────────────
 // Utils
 // ─────────────────────────────────────────────────────────────────────
 const calculateDateRange = (option) => {
-  const today = new Date();
-  const endDate = today.toISOString().split('T')[0];
-  let startDate;
-
+  const last = new Date();
+  last.setUTCDate(last.getUTCDate() - 1);
+  const endDate = last.toISOString().slice(0, 10);
+  const first = new Date(last);
   if (option.months === 'year') {
-    startDate = new Date(today.getFullYear(), 0, 1).toISOString().split('T')[0];
-  } else if (option.months === 'last 12 months') {
-    const start = new Date(today);
-    start.setFullYear(today.getFullYear() - 1);
-    startDate = start.toISOString().split('T')[0];
-  } else if (option.days) {
-    const start = new Date(today);
-    start.setDate(start.getDate() - option.days);
-    startDate = start.toISOString().split('T')[0];
+    first.setUTCMonth(0, 1);
+  } else {
+    first.setUTCDate(first.getUTCDate() - (option.days || 365) + 1);
   }
+  const startDate = first.toISOString().slice(0, 10);
 
   return { startDate, endDate };
 };
@@ -242,7 +237,7 @@ const PagesInput = ({
             type="text"
             value={urlValue || ''}
             onChange={(e) => onUrlChange(e.target.value)}
-            placeholder="  https://en.wikipedia.org/wiki/the_page_title"
+            placeholder="https://fr.wikipedia.org/wiki/Titre_de_l_article"
             className="form-input page-url-input"
             style={{ backgroundColor: '#f5f5f5', flex: 1 }}
           />
@@ -283,7 +278,7 @@ const PagesInput = ({
             value={pageNameValue}
             language={selectedLanguage}
             onChange={onPageNameChange}
-            placeholder="  Type the title of a page"
+            placeholder="Titre de l’article"
             className="form-input page-name-input"
             style={{ backgroundColor: '#f5f5f5' }}
           />
@@ -312,7 +307,7 @@ const PagesInput = ({
               };
               onAdditionalPagesChange(newPages);
             }}
-            placeholder="  https://en.wikipedia.org/wiki/the_page_title"
+            placeholder="https://fr.wikipedia.org/wiki/Titre_de_l_article"
             className="form-input page-url-input"
             // MODIFICATION ICI : on ajoute flex: 1 pour qu'il s'étire jusqu'au bout
             style={{ flex: 1 }}
@@ -363,7 +358,7 @@ const PagesInput = ({
                   };
                   onAdditionalPagesChange(newPages);
                 }}
-                placeholder="  Type the title of a page"
+                placeholder="Titre de l’article"
                 className="form-input page-name-input"
               />
             </div>
@@ -395,14 +390,14 @@ const PagesInput = ({
           }}
         >
           <span className="plus-icon">+</span>
-          Compare with another page (optional)
+          Comparer avec un autre article
         </button>
       </div>
 
       <div className="form-bottom-section">
         <div className="form-help">
           <span>
-            Enter Wikipedia URLs for automatic language detection, or page titles with manual language selection. Maximum 5 pages per analysis.
+            Indiquez une URL Wikipédia ou saisissez un titre et choisissez sa langue. Vous pouvez analyser jusqu’à cinq articles.
           </span>
         </div>
         <div className="page-counter-badge">
@@ -502,7 +497,7 @@ const SubmitButton = ({ onClick, disabled, loading }) => (
           <LoadingSpinner />
         </span>
       ) : (
-        'ANALYZE'
+        'Analyser'
       )}
     </button>
   </div>
@@ -522,8 +517,18 @@ const ConfigurationPage = ({
   const [pageNameInput, setPageNameInput] = useState('');
   const [manualLanguage, setManualLanguage] = useState('');
   const [additionalPages, setAdditionalPages] = useState([]);
-  const [startDate, setStartDate] = useState('2024-01-01');
-  const [endDate, setEndDate] = useState('2024-12-31');
+  const [startDate, setStartDate] = useState(() => calculateDateRange({ days: 90 }).startDate);
+  const [endDate, setEndDate] = useState(() => calculateDateRange({ days: 90 }).endDate);
+  const [referencePeriod, setReferencePeriod] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/reference-period`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => setReferencePeriod(data?.period ?? null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [error, setError] = useState(null);
   const [taskLanguages, setTaskLanguages] = useState(null);
 
@@ -574,7 +579,7 @@ const ConfigurationPage = ({
       return;
     }
     if (totalPages > 5) {
-      setError('Maximum 5 pages per analysis');
+      setError('Cinq articles maximum par analyse');
       return;
     }
 
@@ -599,10 +604,6 @@ const ConfigurationPage = ({
       estimatedTime: Math.ceil(totalPages * 30)
     };
     onAnalysisStart(analysisDataLocal);
-
-    const progressInterval = setInterval(() => {
-      onProgressUpdate(prev => Math.min(prev + Math.random() * 10, 90));
-    }, 500);
 
     try {
       const requestData = {
@@ -635,31 +636,33 @@ const ConfigurationPage = ({
       };
       onAnalysisStart(updatedLocal);
 
+      let failedPolls = 0;
       const pollResults = async () => {
         try {
           const r = await fetch(`${API_BASE}/api/tasks/${data.task_id}`);
           if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
           const taskData = await r.json();
+          failedPolls = 0;
+          onProgressUpdate(Math.floor(100 * (taskData.processed_pages || 0) / pagesForApi.length));
 
           if (taskData?.languages && !taskLanguages) {
             setTaskLanguages(taskData.languages);
           }
 
           if (taskData.status === 'completed' && taskData.results) {
-            clearInterval(progressInterval);
             onProgressUpdate(100);
             setTimeout(() => {
               onAnalysisComplete(taskData.results);
             }, 500);
           } else if (taskData.status === 'error') {
-            clearInterval(progressInterval);
             onAnalysisError(taskData.error || 'Erreur lors de l\'analyse');
           } else {
             setTimeout(pollResults, 2000);
           }
         } catch (err) {
-          console.error('Erreur polling:', err);
-          setTimeout(pollResults, 5000);
+          failedPolls += 1;
+          if (failedPolls < 5) setTimeout(pollResults, 5000);
+          else onAnalysisError('Le suivi de cette analyse est temporairement indisponible.');
         }
       };
 
@@ -667,7 +670,6 @@ const ConfigurationPage = ({
 
     } catch (err) {
       console.error('Error starting analysis:', err);
-      clearInterval(progressInterval);
       onAnalysisError(`Erreur lors du démarrage de l'analyse: ${err.message}`);
     }
   };
@@ -688,6 +690,14 @@ const ConfigurationPage = ({
           onAdditionalPagesChange={setAdditionalPages}
         />
 
+        {referencePeriod && (
+          <button type="button" className="action-button-modern secondary" onClick={() => {
+            setStartDate(referencePeriod.start);
+            setEndDate(referencePeriod.end);
+          }}>
+            Utiliser la période des corpus
+          </button>
+        )}
         <DateRangeSelector
           startDate={startDate}
           endDate={endDate}

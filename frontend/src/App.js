@@ -3,6 +3,7 @@ import React, { useState, useRef } from 'react';
 import ConfigurationPage from './components/ConfigurationPage';
 import ResultsSection from './components/ResultsPage';
 import Layout from './components/Layout';
+import MethodPage from './components/results/MethodPage';
 import './components/MainPage.css';
 
 const WikimetronApp = () => {
@@ -87,6 +88,10 @@ const WikimetronApp = () => {
   const handleNewAnalysis = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (window.location.pathname.replace(/\/$/, '') === '/methode') {
+    return <Layout><MethodPage /></Layout>;
+  }
 
   return (
     <Layout 

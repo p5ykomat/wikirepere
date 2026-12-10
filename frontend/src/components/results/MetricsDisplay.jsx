@@ -43,7 +43,7 @@ const METRIC_CATEGORIES = {
   },
 
   quality: {
-    metrics: ["Suspicious sources", 'Featured article', 'Citation gaps', 'Staleness', 'Source concentration', 'Add/delete ratio'],
+    metrics: ['Featured article', 'Citation gaps', 'Staleness', 'Source concentration', 'Add/delete ratio'],
     title: 'Quality risk',
     description: 'Indicators of content quality and reliability',
     color: '#3b82f6'

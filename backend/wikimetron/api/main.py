@@ -1,14 +1,23 @@
 # app.py — Wikimetron API (multi-lang v2)
 from fastapi import FastAPI, BackgroundTasks, HTTPException
+from threading import Lock
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict
 import uuid
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import logging
-import traceback
-import pandas as pd
+from collections import Counter
+from dataclasses import dataclass
+import re
+from urllib.parse import unquote, urlsplit
+
+from wikimetron.article_analysis import SCHEMA, analyze_article, day_range, editor_class, metadata, revisions, views
+from wikimetron.corpus import MIN_COMPARE, comparison, load_corpus, validate_dates
+from wikimetron.tasks import TaskStore
+from wikimetron.transport import SourceError
 
 # ────────────────────────────────────────────────────────────────────
 # Logging
@@ -20,9 +29,9 @@ logger = logging.getLogger(__name__)
 # FastAPI App
 # ────────────────────────────────────────────────────────────────────
 app = FastAPI(
-    title="Wikimetron API",
-    description="Wikipedia Content Intelligence Platform with Multi-language (per-page) support",
-    version="2.0.0",
+    title="WikiRepère",
+    description="Indicateurs éditoriaux et corpus de référence pour Wikipédia",
+    version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -30,7 +39,8 @@ app = FastAPI(
 _extra_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8300", "http://127.0.0.1:8300"] + _extra_origins,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000",
+                   "http://localhost:8300", "http://127.0.0.1:8300"] + _extra_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
@@ -65,130 +75,90 @@ class TaskResponse(BaseModel):
     languages: Dict[str, int] = {}  # répartition par langue (ex: {"fr": 3, "en": 2})
 
 # ────────────────────────────────────────────────────────────────────
-# Stockage in-memory des tâches (prod: Redis/DB)
+# Stockage durable des analyses
 # ────────────────────────────────────────────────────────────────────
-tasks_storage: Dict[str, Dict[str, Any]] = {}
+task_store = TaskStore()
+submit_lock = Lock()
+external_worker = os.getenv("WIKIREPERE_WORKER") == "external"
 
-def update_task_status(task_id: str, status: str, results: dict = None, error: str = None):
-    if task_id in tasks_storage:
-        tasks_storage[task_id]["status"] = status
-        tasks_storage[task_id]["updated_at"] = datetime.now()
-        if results is not None:
-            tasks_storage[task_id]["results"] = results
-        if error is not None:
-            tasks_storage[task_id]["error"] = error
+
+def update_task_status(task_id: str, **fields):
+    task = task_store.get(task_id)
+    if task is None:
+        return
+    task.update(fields, updated_at=datetime.now(timezone.utc).isoformat())
+    task_store.write(task_id, task)
+
 
 # ────────────────────────────────────────────────────────────────────
 # Utilitaires multi-lang (s’appuient sur le nouveau pipeline)
 # ────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class PageInput:
+    original_input: str
+    clean_title: str
+    language: str
+
+
 def prepare_pages_and_languages(pages: List[str], default_language: str = "fr"):
-    """
-    Retourne:
-      - page_infos: list[PageInfo] (original_input, clean_title, language, unique_key)
-      - lang_counts: dict[str, int]
-      - grouped: dict[lang, list[PageInfo]]
-    """
+    grouped: Dict[str, List[PageInput]] = {}
+    page_infos = []
+    for original in pages:
+        title = original.strip()
+        language = default_language
+        if title.startswith(("http://", "https://")):
+            url = urlsplit(title)
+            match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)(?:\.m)?\.wikipedia\.org", url.hostname or "")
+            if not match or not url.path.startswith("/wiki/") or url.username or url.port is not None:
+                raise ValueError("Utilisez l’URL d’un article Wikipédia ou son titre.")
+            language = match[1]
+            title = unquote(url.path.removeprefix("/wiki/")).replace("_", " ")
+        if not title or "|" in title or any(ord(char) < 32 for char in title):
+            raise ValueError("Titre d’article invalide.")
+        info = PageInput(original, title, language)
+        page_infos.append(info)
+        grouped.setdefault(language, []).append(info)
+    return page_infos, {lang: len(items) for lang, items in grouped.items()}, grouped
+
+
+# ────────────────────────────────────────────────────────────────────
+# Exécution et reprise d’une analyse
+# ────────────────────────────────────────────────────────────────────
+def run_analysis_background(task_id: str, request_data: dict):
     try:
-        from wikimetron.metrics.pipeline import (
-            prepare_pages_with_languages,
-            group_pages_by_language,
-        )
-    except ImportError:
-        # fallback minimal si import impossible
-        def naive_detect(url: str):
-            import re
-            m = re.search(r"https?://([a-z]{2})\.wikipedia\.org", url or "")
-            return m.group(1) if m else None
-
-        page_infos = []
-        from dataclasses import dataclass
-
-        @dataclass
-        class PageInfoLocal:
-            original_input: str
-            clean_title: str
-            language: str
-            unique_key: str
-
-        from urllib.parse import urlparse, unquote
-        for p in pages:
-            lang = naive_detect(p) or default_language
-            title = p
+        update_task_status(task_id, status="running")
+        first, last = validate_dates(request_data["start_date"], request_data["end_date"])
+        page_infos, _, _ = prepare_pages_and_languages(request_data["pages"], request_data["default_language"])
+        dataset = load_corpus()
+        previous = task_store.get(task_id) or {}
+        checkpoint = previous.get("checkpoint", {})
+        pages = checkpoint.get("pages", [])
+        unavailable = checkpoint.get("unavailable", [])
+        processed = previous.get("processed_pages", 0)
+        for index, info in enumerate(page_infos[processed:], processed + 1):
             try:
-                if isinstance(p, str) and p.startswith("http"):
-                    parsed = urlparse(p)
-                    if "wikipedia.org" in parsed.netloc and "/wiki/" in parsed.path:
-                        raw = parsed.path.split("/wiki/")[1]
-                        title = unquote(raw.replace("_", " "))
-            except Exception:
-                pass
-            page_infos.append(PageInfoLocal(
-                original_input=p,
-                clean_title=title,
-                language=lang,
-                unique_key=f"{title}___{lang}"
-            ))
-        grouped: Dict[str, List[PageInfoLocal]] = {}
-        for pi in page_infos:
-            grouped.setdefault(pi.language, []).append(pi)
-        from collections import Counter
-        lang_counts = dict(Counter([pi.language for pi in page_infos]))
-        return page_infos, lang_counts, grouped
-
-    page_infos = prepare_pages_with_languages(pages, default_language)
-    grouped = group_pages_by_language(page_infos)
-    from collections import Counter
-    lang_counts = dict(Counter([p.language for p in page_infos]))
-    return page_infos, lang_counts, grouped
-
-# ────────────────────────────────────────────────────────────────────
-# Background Runner — utilise le wrapper multi-lang
-# ────────────────────────────────────────────────────────────────────
-async def run_analysis_background(task_id: str, request_data: dict):
-    try:
-        logger.info(f"Début analyse (task={task_id})")
-        update_task_status(task_id, "running")
-
-        from wikimetron.metrics.pipeline import compute_scores_for_api_multilang
-
-        pages = request_data.get("pages", [])
-        start_date = request_data.get("start_date")
-        end_date = request_data.get("end_date")
-        default_language = request_data.get("default_language", "fr")
-
-        # Appel du NOUVEAU wrapper multi-langues
-        results = compute_scores_for_api_multilang(
-            pages=pages,
-            start_date=start_date,
-            end_date=end_date,
-            default_language=default_language,
-        )
-
-        update_task_status(task_id, "completed", results=results)
-        logger.info(f"Analyse terminée (task={task_id})")
-    except Exception as e:
-        logger.error(f"Erreur task {task_id}: {e}")
-        logger.error(traceback.format_exc())
-        update_task_status(task_id, "error", error=str(e))
+                result = analyze_article(info.clean_title, info.language, first, last)
+                result["original_input"] = info.original_input
+                result["comparison"] = comparison(result, dataset if info.language == "fr" else None, first, last)
+                pages.append(result)
+            except (SourceError, ValueError, KeyError) as error:
+                unavailable.append({"title": info.original_input, "status": "unavailable",
+                                    "http_status": getattr(error, "status", None)})
+            update_task_status(task_id, processed_pages=index, checkpoint={"pages": pages, "unavailable": unavailable})
+        update_task_status(task_id, status="completed", checkpoint=None, results={
+            "schema": SCHEMA, "period": {"start": str(first), "end": str(last), "timezone": "UTC"},
+            "pages": pages, "unavailable_pages": unavailable,
+        })
+    except Exception:
+        logger.exception("Échec du traitement %s", task_id)
+        update_task_status(task_id, status="error", error="L’analyse a été interrompue. Réessayez.")
 
 # ────────────────────────────────────────────────────────────────────
 # Routes basiques
 # ────────────────────────────────────────────────────────────────────
 @app.get("/")
 async def root():
-    return {
-        "message": "Wikimetron API (multi-language per-page)",
-        "version": "2.0.0",
-        "docs": "/docs",
-        "status": "operational",
-        "features": [
-            "Per-page language detection",
-            "Mixed-language inputs in one request",
-            "Parallel metrics computation",
-            "Heat/Quality/Risk + unique_key",
-            "Timeseries endpoints grouping by language",
-        ],
-    }
+    return {"message": "WikiRepère", "version": "1.0.0", "schema": SCHEMA, "docs": "/docs"}
 
 @app.get("/health")
 async def health_check():
@@ -197,28 +167,66 @@ async def health_check():
 # ────────────────────────────────────────────────────────────────────
 # ENDPOINTS PRINCIPAUX (multi-lang)
 # ────────────────────────────────────────────────────────────────────
+@app.get("/api/reference-period")
+async def reference_period():
+    dataset = load_corpus()
+    if not dataset or not any(len(group.get("observations", [])) >= MIN_COMPARE
+                              for group in dataset.get("groups", {}).values()):
+        return {"period": None}
+    return {"period": dataset.get("period"), "dataset_id": dataset.get("dataset_id")}
+
+
+@app.get("/api/corpora/{key}")
+def corpus_snapshot(key: str):
+    dataset = load_corpus()
+    group = (dataset or {}).get("groups", {}).get(key)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Corpus introuvable")
+    response = {name: dataset.get(name) for name in
+                ("schema", "edition", "dataset_id", "source", "source_url", "sampled_at", "seed", "period")}
+    response.update(topic=key, **group)
+    return JSONResponse(response, headers={
+        "Content-Disposition": f'attachment; filename="wikirepere-{key}.json"',
+    })
+
+
 @app.post("/api/analyze", response_model=TaskResponse)
 async def analyze_pages(request: AnalyzeRequest, background_tasks: BackgroundTasks):
     if not request.pages:
         raise HTTPException(status_code=400, detail="Au moins une page est requise")
-    if len(request.pages) > 50:
-        raise HTTPException(status_code=400, detail="Maximum 50 pages par analyse")
+    if len(request.pages) > 5:
+        raise HTTPException(status_code=400, detail="Maximum 5 pages par analyse")
+
+    try:
+        first, last = validate_dates(request.start_date, request.end_date)
+        if last > datetime.now(timezone.utc).date():
+            raise ValueError("La fin de période doit être au plus tard aujourd’hui en UTC.")
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if not all(page.strip() and len(page) <= 500 and "|" not in page and
+               not any(ord(character) < 32 for character in page) for page in request.pages):
+        raise HTTPException(status_code=422, detail="Vérifiez les titres ou URL.")
+    if not request.default_language or not request.default_language.replace("-", "").isalnum():
+        raise HTTPException(status_code=422, detail="Édition linguistique invalide.")
 
     # Détecter et résumer les langues par page
-    _, lang_counts, _ = prepare_pages_and_languages(request.pages, request.default_language)
+    try:
+        _, lang_counts, _ = prepare_pages_and_languages(request.pages, request.default_language)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
     task_id = str(uuid.uuid4())
-    tasks_storage[task_id] = {
-        "status": "queued",
-        "created_at": datetime.now(),
-        "updated_at": datetime.now(),
-        "pages": request.pages,
-        "languages": lang_counts,
-        "request": request.dict(),
-    }
-
-    # Lancer l’analyse multi-lang en arrière-plan
-    background_tasks.add_task(run_analysis_background, task_id, request.dict())
+    now = datetime.now(timezone.utc).isoformat()
+    with submit_lock:
+        task_store.prune(ttl_seconds=86400)
+        if sum(job["status"] in {"queued", "running"} for _, job in task_store.jobs()) >= 8:
+            raise HTTPException(status_code=503, detail="La file d’analyse est pleine. Réessayez plus tard.")
+        task_store.write(task_id, {
+            "status": "queued", "created_at": now, "updated_at": now, "pages": request.pages,
+            "languages": lang_counts, "request": request.model_dump(), "processed_pages": 0,
+        })
+    if not external_worker:
+        background_tasks.add_task(run_analysis_background, task_id, request.model_dump())
 
     logger.info(f"Tâche {task_id} créée: {len(request.pages)} pages / langues={lang_counts}")
     return TaskResponse(
@@ -231,251 +239,90 @@ async def analyze_pages(request: AnalyzeRequest, background_tasks: BackgroundTas
 # ────────────────────────────────────────────────────────────────────
 # Timeseries: Pageviews (multi-lang)
 # ────────────────────────────────────────────────────────────────────
-@app.post("/api/pageviews")
-async def get_pageviews_timeseries(request: PageviewsRequest):
+def chart_series(request, *, count_edits):
     try:
-        if not request.pages:
-            raise HTTPException(status_code=400, detail="Au moins une page est requise")
-        if len(request.pages) > 20:
-            raise HTTPException(status_code=400, detail="Maximum 20 pages pour les graphiques")
-
-        from wikimetron.metrics.pageviews import get_pageviews_timeseries
-
-        page_infos, lang_counts, grouped = prepare_pages_and_languages(request.pages, request.default_language)
-
-        # mapping original -> PageInfo
-        orig_to_pi = {pi.original_input: pi for pi in page_infos}
-
-        # Récupération timeseries par langue (sur titres nettoyés)
-        per_page_series: Dict[str, pd.Series] = {}
-        for lang, pis in grouped.items():
-            titles = [pi.clean_title for pi in pis]
-            if not titles:
-                continue
-            lang_ts = get_pageviews_timeseries(
-                titles,
-                request.start_date,
-                request.end_date,
-                lang,
-            )
-            # Remapper vers clé "original_input"
-            for pi in pis:
-                s = lang_ts.get(pi.clean_title, pd.Series(dtype="int64"))
-                per_page_series[pi.original_input] = s
-
-        # Construire la grille de dates
-        all_dates = set()
-        for s in per_page_series.values():
-            if not s.empty:
-                all_dates.update(pd.to_datetime(s.index).strftime("%Y-%m-%d"))
-        sorted_dates = sorted(all_dates)
-
-        chart_data = []
-        for d in sorted_dates:
-            row = {"date": d}
-            for original in request.pages:
-                s = per_page_series.get(original, pd.Series(dtype="int64"))
-                val = 0
-                if not s.empty:
-                    idx = pd.to_datetime(d)
-                    if idx in s.index:
-                        try:
-                            val = int(s.loc[idx])
-                        except Exception:
-                            val = int(s.loc[idx].item())
-                row[original] = val
-            chart_data.append(row)
-
-        # Statistiques par page
-        pages_metadata = {}
-        for original in request.pages:
-            s = per_page_series.get(original, pd.Series(dtype="int64"))
-            if s is None or s.empty:
-                pages_metadata[original] = {"total_views": 0, "avg_views": 0, "max_views": 0, "data_points": 0}
+        first, last = validate_dates(request.start_date, request.end_date)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if not request.pages or len(request.pages) > 20:
+        raise HTTPException(status_code=422, detail="Choisissez entre 1 et 20 articles.")
+    try:
+        pages, languages, _ = prepare_pages_and_languages(request.pages, request.default_language)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    days = day_range(first, last)
+    data = {day: {"date": day} for day in days}
+    metadata_by_page = {}
+    for info in pages:
+        original = info.original_input
+        values = {}
+        try:
+            page = metadata(info.clean_title, info.language)
+            if count_edits:
+                history, status, code = revisions(page, info.language, first, last)
+                counts = Counter(row["timestamp"][:10] for row in history
+                                 if request.editor_type == "all" or editor_class(row) in {"registered", "temporary"})
+                values = {day: counts[day] if status == "ok" else counts.get(day) for day in days}
             else:
-                pages_metadata[original] = {
-                    "total_views": int(s.sum()),
-                    "avg_views": round(float(s.mean()), 2),
-                    "max_views": int(s.max()),
-                    "data_points": int(s.shape[0]),
-                }
-
-        return {
-            "success": True,
-            "data": chart_data,
-            "metadata": {
-                "pages": request.pages,
-                "start_date": request.start_date,
-                "end_date": request.end_date,
-                "languages_summary": lang_counts,
-                "default_language": request.default_language,
-                "total_points": len(chart_data),
-                "pages_stats": pages_metadata,
-            },
+                values, status, code = views(page["title"], info.language, first, last)
+        except (SourceError, ValueError, KeyError) as error:
+            status, code = "unavailable", getattr(error, "status", None)
+        for day in days:
+            data[day][original] = values.get(day)
+        available = [value for value in values.values() if value is not None]
+        key = "edits" if count_edits else "views"
+        metadata_by_page[original] = {
+            "status": status, "http_status": code, "data_points": len(available),
+            f"total_{key}": sum(available) if available else None,
+            f"avg_{key}": round(sum(available) / len(available), 2) if available else None,
+            f"max_{key}": max(available) if available else None,
         }
-    except Exception as e:
-        logger.error(f"Erreur pageviews: {e}")
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération des pageviews: {str(e)}")
+    return {"success": True, "data": list(data.values()), "metadata": {
+        "pages": request.pages, "start_date": request.start_date, "end_date": request.end_date,
+        "pages_stats": metadata_by_page, "languages_summary": languages, "total_points": len(days),
+        "default_language": request.default_language,
+        **({"editor_type": request.editor_type} if count_edits else {}),
+    }}
 
-# ────────────────────────────────────────────────────────────────────
-# Timeseries: Edits (multi-lang)
-# ────────────────────────────────────────────────────────────────────
+
+@app.post("/api/pageviews")
+def get_pageviews_timeseries(request: PageviewsRequest):
+    return chart_series(request, count_edits=False)
+
+
 @app.post("/api/edit-timeseries")
-async def get_edit_timeseries(request: EditTimeseriesRequest):
-    try:
-        if not request.pages:
-            raise HTTPException(status_code=400, detail="Au moins une page est requise")
-        if len(request.pages) > 20:
-            raise HTTPException(status_code=400, detail="Maximum 20 pages pour les graphiques")
+def get_edit_timeseries(request: EditTimeseriesRequest):
+    return chart_series(request, count_edits=True)
 
-        from wikimetron.metrics.edit import EditProcessor
 
-        page_infos, lang_counts, grouped = prepare_pages_and_languages(request.pages, request.default_language)
-        # mapping original -> PageInfo
-        orig_to_pi = {pi.original_input: pi for pi in page_infos}
-
-        start_date = datetime.strptime(request.start_date, "%Y-%m-%d")
-        end_date = datetime.strptime(request.end_date, "%Y-%m-%d")
-
-        # Récupération des séries par langue
-        per_page_daily: Dict[str, List[int]] = {}
-        for lang, pis in grouped.items():
-            processor = EditProcessor(lang, request.editor_type)
-            for pi in pis:
-                try:
-                    daily = processor.fetch_daily_edits_optimized(pi.clean_title, start_date, end_date)
-                    per_page_daily[pi.original_input] = list(map(int, daily))
-                except Exception as e:
-                    logger.warning(f"Échec éditions pour {pi.original_input} ({lang}): {e}")
-                    num_days = (end_date - start_date).days + 1
-                    per_page_daily[pi.original_input] = [0] * num_days
-
-        # Construire chart_data
-        chart_data = []
-        current_date = start_date
-        idx = 0
-        num_days = (end_date - start_date).days + 1
-        while idx < num_days:
-            point = {"date": current_date.strftime("%Y-%m-%d")}
-            for original in request.pages:
-                series = per_page_daily.get(original, [])
-                point[original] = int(series[idx]) if idx < len(series) else 0
-            chart_data.append(point)
-            current_date += timedelta(days=1)
-            idx += 1
-
-        # Stats par page
-        pages_metadata = {}
-        for original in request.pages:
-            series = per_page_daily.get(original, [])
-            total_edits = int(sum(series)) if series else 0
-            max_edits = int(max(series)) if series else 0
-            avg_edits = float(total_edits / len(series)) if series else 0.0
-            pages_metadata[original] = {
-                "total_edits": total_edits,
-                "avg_edits": round(avg_edits, 2),
-                "max_edits": max_edits,
-                "data_points": len(series),
-            }
-
-        return {
-            "success": True,
-            "data": chart_data,
-            "metadata": {
-                "pages": request.pages,
-                "start_date": request.start_date,
-                "end_date": request.end_date,
-                "languages_summary": lang_counts,
-                "default_language": request.default_language,
-                "editor_type": request.editor_type,
-                "total_points": len(chart_data),
-                "pages_stats": pages_metadata,
-            },
-        }
-    except Exception as e:
-        logger.error(f"Erreur éditions: {e}")
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération des données d'éditions: {str(e)}")
-
-# ────────────────────────────────────────────────────────────────────
-# Gestion des tâches
-# ────────────────────────────────────────────────────────────────────
 @app.get("/api/tasks/{task_id}")
 async def get_task_status(task_id: str):
-    if task_id not in tasks_storage:
+    task = task_store.get(task_id)
+    if task is None:
         raise HTTPException(status_code=404, detail="Tâche non trouvée")
-    task = tasks_storage[task_id].copy()
-    if "created_at" in task:
-        task["created_at"] = task["created_at"].isoformat()
-    if "updated_at" in task:
-        task["updated_at"] = task["updated_at"].isoformat()
-    return task
+    return {key: value for key, value in task.items() if key != "checkpoint"}
 
-@app.get("/api/tasks")
-async def list_tasks():
-    return {
-        "tasks": [
-            {
-                "task_id": tid,
-                "status": t["status"],
-                "created_at": t["created_at"].isoformat(),
-                "updated_at": t.get("updated_at", t["created_at"]).isoformat(),
-                "pages_count": len(t.get("pages", [])),
-                "languages": t.get("languages", {}),
-            }
-            for tid, t in tasks_storage.items()
-        ]
-    }
 
-# ────────────────────────────────────────────────────────────────────
-# Détection de langue (multi-lang)
-# ────────────────────────────────────────────────────────────────────
 @app.post("/api/detect-language")
 async def detect_language_endpoint(pages: List[str], default_language: str = "fr"):
     try:
-        if not pages:
-            raise HTTPException(status_code=400, detail="Au moins une page est requise")
+        page_infos, counts, _ = prepare_pages_and_languages(pages, default_language)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    page_analysis = [
+        {"original": item.original_input, "clean_title": item.clean_title, "detected_language": item.language,
+         "unique_key": f"{item.clean_title}___{item.language}",
+         "is_url": item.original_input.strip().startswith(("http://", "https://"))}
+        for item in page_infos
+    ]
+    n_urls = sum(row["is_url"] for row in page_analysis)
+    return {
+        "pages": page_analysis, "languages_summary": counts,
+        "summary": {"total_pages": len(pages), "urls_count": n_urls, "titles_count": len(pages) - n_urls,
+                    "default_language": default_language},
+    }
 
-        # Utilise les helpers du nouveau pipeline
-        try:
-            from wikimetron.metrics.pipeline import extract_clean_title_and_language, prepare_pages_with_languages, group_pages_by_language
-            page_infos = prepare_pages_with_languages(pages, default_language)
-            grouped = group_pages_by_language(page_infos)
-        except Exception:
-            # fallback sur utilitaire local
-            page_infos, _, grouped = prepare_pages_and_languages(pages, default_language)
 
-        page_analysis = []
-        for pi in page_infos:
-            page_analysis.append({
-                "original": pi.original_input,
-                "clean_title": pi.clean_title,
-                "detected_language": pi.language,
-                "unique_key": pi.unique_key,
-                "is_url": isinstance(pi.original_input, str) and pi.original_input.startswith("http"),
-            })
-
-        from collections import Counter
-        lang_counts = dict(Counter([pi.language for pi in page_infos]))
-
-        return {
-            "languages_summary": lang_counts,
-            "pages": page_analysis,
-            "summary": {
-                "total_pages": len(pages),
-                "urls_count": len([p for p in pages if isinstance(p, str) and p.startswith("http")]),
-                "titles_count": len([p for p in pages if not (isinstance(p, str) and p.startswith("http"))]),
-                "default_language": default_language,
-            },
-        }
-    except Exception as e:
-        logger.error(f"Erreur détection langue: {e}")
-        raise HTTPException(status_code=500, detail=f"Erreur lors de la détection: {str(e)}")
-
-# ────────────────────────────────────────────────────────────────────
-# Langues supportées
-# ────────────────────────────────────────────────────────────────────
 @app.get("/api/supported-languages")
 async def get_supported_languages():
     return {
@@ -537,38 +384,6 @@ async def get_supported_languages():
 # ────────────────────────────────────────────────────────────────────
 # Test pipeline — multi-lang
 # ────────────────────────────────────────────────────────────────────
-@app.post("/api/test-pipeline")
-async def test_pipeline():
-    try:
-        from wikimetron.metrics.pipeline import compute_scores_for_api_multilang
-
-        test_pages = [
-            "https://fr.wikipedia.org/wiki/France",
-            "https://en.wikipedia.org/wiki/Germany",
-            "https://de.wikipedia.org/wiki/Paris",
-            "Berlin",  # pas d’URL → prendra default_language
-        ]
-
-        results = compute_scores_for_api_multilang(
-            test_pages, "2024-01-01", "2024-12-31", default_language="fr"
-        )
-
-        # petit résumé des langues à partir du payload retourné
-        languages_summary = results.get("summary", {}).get("languages", {})
-
-        return {
-            "status": "success",
-            "results": results,
-            "test_info": {
-                "pages_tested": test_pages,
-                "languages_summary": languages_summary,
-                "wrapper": "compute_scores_for_api_multilang",
-            },
-        }
-    except Exception as e:
-        logger.error(f"Erreur test pipeline: {e}")
-        return {"status": "error", "error": str(e), "traceback": traceback.format_exc()}
-
 # ────────────────────────────────────────────────────────────────────
 # Entrypoint
 # ────────────────────────────────────────────────────────────────────

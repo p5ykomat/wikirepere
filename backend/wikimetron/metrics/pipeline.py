@@ -30,7 +30,6 @@ HEAT_W = {
 }
 
 QUAL_W = {
-    "Suspicious sources": 30,
     "Featured article": 20,
     "Citation gaps": 10,
     "Staleness": 3,
@@ -164,6 +163,9 @@ def execute_single_metric_lang_batch(
         # Extraire les titres du batch
         titles = [p.clean_title for p in page_batch]
 
+        if metric_name == "Cite Unseen":
+            return {}, {"cite_unseen": metric_func(titles, lang)}
+
         # Sélecteur d'arguments (identique à V2)
         if metric_name in ["Views spikes", "Edits spikes", "Anonymity", "Edits revert probability",
                            "Discussion intensity"]:
@@ -176,7 +178,7 @@ def execute_single_metric_lang_batch(
             result = metric_func(titles, lang, *extra_args)
         elif metric_name == "Staleness":
             result = metric_func(titles, lang, 365, extra_args[-1])
-        elif metric_name in ["Suspicious sources", "Sockpuppets"]:
+        elif metric_name == "Sockpuppets":
             result = metric_func(titles, extra_args[0], lang)
         else:
             result = metric_func(titles)
@@ -188,8 +190,6 @@ def execute_single_metric_lang_batch(
             result, extra_data = result
             if metric_name == "Sockpuppets":
                 details = {"detected_users": extra_data}
-            elif metric_name == "Suspicious sources":
-                details = {"blacklisted_domains": extra_data}
 
         # Conversion rapide result -> dict {titre: float}
         raw_dict = {}
@@ -274,7 +274,7 @@ def collect_metrics_parallel_multilang(
     from wikimetron.metrics.domination import get_domain_dominance
     from wikimetron.metrics.taille_talk import discussion_score
     from wikimetron.metrics.ano_edit import get_anon_edit_score_series
-    from wikimetron.metrics.blacklist_metric import get_blacklist_share
+    from wikimetron.metrics.cite_unseen import analyze_references
     from wikimetron.metrics.revert_risk import get_revert_risk
     from wikimetron.metrics.faux_nez import get_user_detection_score
     from wikimetron.metrics.privileged_bonus import get_privileged_bonus
@@ -316,7 +316,7 @@ def collect_metrics_parallel_multilang(
         ("Source concentration", get_domain_dominance),
         ("Discussion intensity", discussion_score),
         ("Anonymity", get_anon_edit_score_series),
-        ("Suspicious sources", get_blacklist_share),
+        ("Cite Unseen", analyze_references),
         ("Edits revert probability", get_revert_risk),
         ("Sockpuppets", get_user_detection_score),
         ("Privileged bonus", get_privileged_bonus),
@@ -333,7 +333,6 @@ def collect_metrics_parallel_multilang(
         "Contributors concentration": (10, end),
         "Sporadicity": (10, 100, end),
         "Staleness": (end,),
-        "Suspicious sources": (os.path.join(os.path.dirname(__file__), "blacklist.csv"),),
         "Sockpuppets": (os.path.join(os.path.dirname(__file__), "faux_nez.csv"),),
     }
 
@@ -400,11 +399,8 @@ def collect_metrics_parallel_multilang(
                             metric_details[m_name][lang]["detected_users"] = {}
                         metric_details[m_name][lang]["detected_users"].update(details["detected_users"])
 
-                    # Gérer les domaines blacklistés
-                    if "blacklisted_domains" in details:
-                        if "blacklisted_domains" not in metric_details[m_name][lang]:
-                            metric_details[m_name][lang]["blacklisted_domains"] = {}
-                        metric_details[m_name][lang]["blacklisted_domains"].update(details["blacklisted_domains"])
+                    if "cite_unseen" in details:
+                        metric_details[m_name][lang].setdefault("cite_unseen", {}).update(details["cite_unseen"])
 
                 # Remapping vers unique_key
                 for title, score in batch_results.items():
@@ -422,6 +418,8 @@ def collect_metrics_parallel_multilang(
     # 5. Construction finale des Series
     final_results = {}
     for name, _ in metric_configs:
+        if name == "Cite Unseen":
+            continue
         data_dict = results_accumulator.get(name, {})
         series = pd.Series(data_dict, dtype=float)
         final_results[name] = series.reindex(all_unique_keys, fill_value=0.0)
@@ -542,14 +540,6 @@ def compute_scores_for_api_multilang(
                     for page_title, users in lang_details["detected_users"].items():
                         sockpuppets_by_page[page_title] = users
 
-        # Extraire les domaines blacklistés par page
-        blacklisted_domains_by_page = {}
-        if "Suspicious sources" in metric_details:
-            for lang, lang_details in metric_details["Suspicious sources"].items():
-                if "blacklisted_domains" in lang_details:
-                    for page_title, domains in lang_details["blacklisted_domains"].items():
-                        blacklisted_domains_by_page[page_title] = domains
-
         for page_info in page_infos:
             uk = page_info.unique_key
             page_data = {
@@ -571,10 +561,10 @@ def compute_scores_for_api_multilang(
             if detected_sockpuppets:
                 page_data["detected_sockpuppets"] = detected_sockpuppets
 
-            # Ajouter les domaines blacklistés si présents
-            detected_blacklisted = blacklisted_domains_by_page.get(page_info.clean_title, [])
-            if detected_blacklisted:
-                page_data["detected_suspicious_sources"] = detected_blacklisted
+            by_language = metric_details.get("Cite Unseen", {}).get(page_info.language, {})
+            page_data["cite_unseen"] = by_language.get("cite_unseen", {}).get(
+                page_info.clean_title, {"status": "unavailable"},
+            )
 
             results["pages"].append(page_data)
 
