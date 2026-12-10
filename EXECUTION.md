@@ -60,3 +60,21 @@ toolforge jobs list
 ```
 
 Vérifier `/health`, ouvrir la page de méthode, puis lancer une analyse complète et télécharger le CSV. Cette dernière étape contrôle la communication entre le service Web et le worker via le volume partagé.
+
+### Mettre à jour un outil existant depuis PowerShell
+
+Avec une clé SSH disponible dans 1Password, ouvrez PowerShell dans le clone WikiRepère. Pour le retrouver, vous pouvez ouvrir son dossier dans l’Explorateur, saisir PowerShell dans la barre d’adresse puis valider. Récupérez d’abord la révision validée publiée sur GitHub pour disposer du script.
+
+```powershell
+git pull --ff-only origin main
+powershell -NoProfile -File .\scripts\update-toolforge.ps1
+```
+
+Le script transmet le commit GitHub à GitLab sans écraser un historique divergent, puis lance la construction sur Toolforge via SSH. Relevez le Build ID affiché et attendez son statut `ok`. Si le suivi des journaux est interrompu, utilisez `-Step Status` pour voir l’état du build.
+
+```powershell
+powershell -NoProfile -File .\scripts\update-toolforge.ps1 -Step Status
+powershell -NoProfile -File .\scripts\update-toolforge.ps1 -Step Activate -BuildId 'COPIER-ICI-LE-BUILD-ID'
+```
+
+La commande Activate exige une construction réussie et redémarre le worker puis le site existants. Ajoutez `-LegacyWebservice` uniquement si le site a été configuré avec `toolforge webservice` au lieu de `toolforge jobs run --webservice`. Le script conserve les paramètres des services. En cas de divergence GitLab, récupérez et examinez ses commits avant de choisir une fusion.

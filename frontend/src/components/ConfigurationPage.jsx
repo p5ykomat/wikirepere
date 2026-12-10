@@ -197,6 +197,7 @@ export default function ConfigurationPage({
         </div>
         <div className="wr-presets">
           {[7, 30, 90, 180, 365].map(days => <button key={days} type="button" onClick={() => setPeriod(lastDays(days))}>{days} jours</button>)}
+          <button type="button" onClick={() => setPeriod(current => ({ ...current, end: isoDate(new Date()) }))}>Inclure aujourd’hui</button>
           {referencePeriod && <button type="button" onClick={() => setPeriod(referencePeriod)}>Période des corpus</button>}
         </div>
       </fieldset>

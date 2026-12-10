@@ -5,8 +5,8 @@ WikiRepère analyse l’activité éditoriale et les références d’articles d
 ## Comment ça marche ?
 
 1. Saisissez un titre ou une URL Wikipédia et choisissez une période d’observation en UTC.
-2. Consultez la chronologie des consultations, des modifications, des annulations et des protections publiques.
-3. Examinez les références de l’article, les agrégats de blocages locaux et les thèmes proposés par le modèle de Wikimédia.
+2. Ouvrez la carte d’attention pour voir les sources discutées, les règles de blocage, les demandes de références et les ajouts annulés par section.
+3. Examinez les diffs publics, les fils de discussion et les agrégats de blocages locaux. Analysez plusieurs articles ensemble pour repérer les adresses récurrentes.
 4. Comparez les indicateurs à un corpus sur la même période et exportez les résultats en CSV ou JSON.
 
 Le référentiel pilote comprend cinq thèmes de 100 articles chacun. La fiche affiche les effectifs valides et distingue les zéros observés, les collectes partielles et les valeurs indisponibles.
@@ -17,8 +17,8 @@ WikiRepère est une reprise indépendante de [Wikimétron 2.0](https://github.co
 
 | Évolution | WikiRepère |
 | --- | --- |
-| Références | Les notes avec URL sont confrontées à une révision précise de la seule section `enRspBlacklisted` de Cite Unseen. |
-| Activité éditoriale | Les indicateurs partagent un historique de révisions et publient leur couverture. Les annulations observées figurent dans la chronologie. |
+| Références | Les notes avec URL sont confrontées à une révision précise de `enRspBlacklisted` de Cite Unseen. La carte ajoute l’Observatoire des sources francophone et les listes de domaines locaux et Wikimédia. |
+| Activité éditoriale | Les indicateurs partagent un historique de révisions et publient leur couverture. Les annulations observées figurent dans la chronologie et les ajouts examinés dans la carte. |
 | Blocages | Des agrégats de données publiques remplacent l’ancienne liste statique de faux-nez. |
 | Lecture des résultats | Les scores de risque agrégés ont été retirés. Les mesures sont présentées avec leur définition, leur dénominateur et un référentiel thématique lorsque les données le permettent. |
 | Réutilisation | Le corpus et les résultats sont téléchargeables. Les sources et les révisions analysées sont indiquées. |

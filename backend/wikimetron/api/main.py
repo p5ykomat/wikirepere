@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import re
 from urllib.parse import unquote, urlsplit
 
+from wikimetron.metrics.recurrences_entre_articles import repeated_links
 from wikimetron.article_analysis import SCHEMA, analyze_article, day_range, editor_class, metadata, revisions, views
 from wikimetron.corpus import MIN_COMPARE, comparison, load_corpus, validate_dates
 from wikimetron.tasks import TaskStore
@@ -147,7 +148,7 @@ def run_analysis_background(task_id: str, request_data: dict):
             update_task_status(task_id, processed_pages=index, checkpoint={"pages": pages, "unavailable": unavailable})
         update_task_status(task_id, status="completed", checkpoint=None, results={
             "schema": SCHEMA, "period": {"start": str(first), "end": str(last), "timezone": "UTC"},
-            "pages": pages, "unavailable_pages": unavailable,
+            "pages": pages, "unavailable_pages": unavailable, "repeated_links": repeated_links(pages),
         })
     except Exception:
         logger.exception("Échec du traitement %s", task_id)

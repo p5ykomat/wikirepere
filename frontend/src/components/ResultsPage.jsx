@@ -1,3 +1,4 @@
+import AttentionPanel from './results/AttentionPanel';
 import React, { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import CiteUnseen from './results/CiteUnseen';
@@ -197,9 +198,16 @@ export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
   const { status, results, error, progress } = analysisState;
   if (status === 'idle') return null;
   if (status === 'loading') return (
-    <section className="wr-report" aria-busy="true">
-      <h2>Analyse en cours</h2>
-      <progress aria-label="Articles traités" {...(progress > 0 ? { value: progress, max: 100 } : {})} />
+    <section className="wr-report" aria-busy="true" aria-labelledby="wr-loading-title">
+      <div className="wr-panel wr-loading">
+        <div className="wr-loading-ring" aria-hidden="true"><span>{progress > 0 ? progress + '%' : '•'}</span></div>
+        <div>
+          <h2 id="wr-loading-title">Analyse en cours</h2>
+          <p>WikiRepère collecte les révisions, les références et les discussions de chaque article.</p>
+          <progress aria-label="Articles traités" {...(progress > 0 ? { value: progress, max: 100 } : {})} />
+          <small>{progress > 0 ? progress + ' % des articles traités' : 'En attente du premier résultat'}</small>
+        </div>
+      </div>
     </section>
   );
   if (status === 'error') return (
@@ -241,6 +249,7 @@ export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
             {badge === 'Q17437796' ? 'Article de qualité' : 'Bon article'}
           </a>
         )).reduce((links, link, index) => index ? [...links, ' · ', link] : [link], [])}</p>}
+        <AttentionPanel key={`attention:${article.language}:${article.page_id}`} article={article} repeatedLinks={results.repeated_links || []} multiple={results.pages.length > 1} />
         <ArticleReport article={article} key={`${article.language}:${article.page_id}`} />
       </>}
     </section>

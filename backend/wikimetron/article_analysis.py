@@ -6,7 +6,9 @@ import ipaddress
 import re
 from urllib.parse import quote
 
-from .metrics.cite_unseen import analyze_references
+from .metrics.attention import analyze_attention
+from .metrics.discussion import summarize_discussion
+from .metrics.rythme_editorial import editorial_rhythm
 from .transport import SourceError, request_json
 
 MODEL = "outlink-topic-model"
@@ -59,7 +61,7 @@ def metric(value, status="ok", denominator=None, error=None):
 def metadata(title, lang):
     data = action(
         lang, titles=title, redirects=1, prop="info|pageprops|revisions",
-        ppprop="disambiguation|wikibase_item", inprop="protection|url", rvlimit=1, rvprop="ids|timestamp",
+        ppprop="disambiguation|wikibase_item", inprop="protection|url|talkid", rvlimit=1, rvprop="ids|timestamp",
     )
     page, = data["query"]["pages"]
     if "missing" in page or "invalid" in page or page.get("ns") != 0:
@@ -127,6 +129,26 @@ def protection_events(title, lang, start, end):
     if len(events) != len(rows) and status == "ok":
         status = "partial"
     return events, status, error
+
+
+def talk_activity(page, lang, start, end):
+    talkid = page.get("talkid")
+    if not talkid:
+        return {"status": "not_applicable", "threads": []}
+    title = ""
+    def extract(data):
+        nonlocal title
+        talk = data["query"]["pages"][0]
+        if "missing" in talk or talk.get("ns") != 1:
+            raise KeyError("talk page")
+        title = talk["title"]
+        return talk.get("revisions", [])
+    rows, status, _ = paginated(
+        lang, dict(pageids=talkid, prop="revisions", rvprop="ids|comment", rvlimit="max",
+                   rvstart=f"{end}T23:59:59Z", rvend=f"{start}T00:00:00Z"),
+        extract, limit=2,
+    )
+    return summarize_discussion(rows, status, title, f"https://{lang}.wikipedia.org")
 
 
 def editor_class(row):
@@ -228,7 +250,9 @@ def analyze_article(title, lang, start, end, *, collect_details=True):
     canonical = page["title"]
     history, revision_status, revision_error = revisions(page, lang, start, end)
     pageviews, views_status, views_error = views(canonical, lang, start, end)
-    if revision_status == "ok" and end >= datetime.now(timezone.utc).date():
+    today_utc = datetime.now(timezone.utc).date()
+    history_complete = revision_status == "ok"
+    if history_complete and end >= today_utc:
         revision_status = "partial"
     days = day_range(start, end)
     edits = Counter(row["timestamp"][:10] for row in history)
@@ -240,9 +264,10 @@ def analyze_article(title, lang, start, end, *, collect_details=True):
         kinds, concentration, blocks = blocks_and_authors(history, lang, revision_status, end)
         events, events_status, events_error = protection_events(canonical, lang, start, end)
         topics = classify(page, lang)
-        cite = analyze_references([canonical], lang)[canonical]
+        attention, cite = analyze_attention(page, lang, history, tags_status, end >= today_utc)
+        attention["discussion"] = talk_activity(page, lang, start, end)
     else:
-        kinds, concentration, blocks, events, events_status, events_error, topics, cite = (None,) * 8
+        kinds, concentration, blocks, events, events_status, events_error, topics, cite, attention = (None,) * 9
 
     stats = {
         "views": metric(sum(pageviews[day] for day in days if day in pageviews) if pageviews else None,
@@ -257,6 +282,18 @@ def analyze_article(title, lang, start, end, *, collect_details=True):
     if not collect_details:
         return {"title": canonical, "page_id": page["pageid"], "stats": stats}
 
+    timeline = [
+        {"day": day, "views": pageviews.get(day),
+         "edits": edits[day] if history_complete and day < str(today_utc) else edits.get(day),
+         "edits_tagged_reverted": reverted[day] if tags_status == "ok" else reverted.get(day),
+         "revert_actions": reverts[day] if tags_status == "ok" else reverts.get(day)}
+        for day in days
+    ]
+    attention["rhythm"] = editorial_rhythm(
+        timeline, (row["user"] for row in history if editor_class(row) == "registered"),
+        "ok" if revision_status == "ok" and not kinds["hidden"] else "partial",
+    )
+
     today = datetime.now(timezone.utc).isoformat()
     return {
         "title": canonical, "original_input": title, "language": lang, "page_id": page["pageid"],
@@ -265,16 +302,10 @@ def analyze_article(title, lang, start, end, *, collect_details=True):
         "last_edit_at": next(iter(page.get("revisions", [])), {}).get("timestamp"),
         "article_badges": current_badges(page, lang),
         "collected_at": today, "stats": stats, "edit_author_types": kinds,
-        "blocks": blocks, "topics": topics, "cite_unseen": cite,
+        "blocks": blocks, "topics": topics, "cite_unseen": cite, "attention": attention,
         "protection": {"current": [
             {"type": row["type"], "level": row["level"], "expiry": row.get("expiry")}
             for row in page.get("protection", []) if row.get("type") == "edit"
         ], "events": events, "events_status": events_status, "http_status": events_error},
-        "timeline": [
-            {"day": day, "views": pageviews.get(day),
-             "edits": edits[day] if revision_status == "ok" else (edits.get(day)),
-             "edits_tagged_reverted": reverted[day] if tags_status == "ok" else reverted.get(day),
-             "revert_actions": reverts[day] if tags_status == "ok" else reverts.get(day)}
-            for day in days
-        ],
+        "timeline": timeline,
     }

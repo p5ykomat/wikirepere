@@ -17,9 +17,30 @@ export default function MethodPage() {
         <ol>
           <li>Indiquez le titre ou l’URL d’un article Wikipédia.</li>
           <li>Choisissez une période, en dates UTC. Le bouton « Utiliser la période des corpus » permet de lancer une comparaison.</li>
-          <li>Lisez les chiffres principaux, puis ouvrez le détail de la chronologie, des références ou des blocages.</li>
+          <li>Commencez par la carte d’attention. Ouvrez ensuite les résultats, la chronologie ou les références qui vous intéressent.</li>
           <li>Téléchargez le rapport en CSV ou JSON pour conserver les résultats et les données de référence.</li>
         </ol>
+      </section>
+
+      <section className="wr-panel">
+        <h3>Lire la carte d’attention</h3>
+        <dl>
+          <dt>Sources discutées et liens soumis à une règle</dt>
+          <dd>Sur Wikipédia en français, les notes avec URL sont rapprochées des domaines explicitement indiqués dans l’Observatoire des sources. Chaque correspondance ouvre la discussion ou la règle publique. Les listes de domaines actuelles et les règles anti-spam simples sont lues séparément. La couverture signale les règles complexes écartées.</dd>
+          <dt>Références demandées</dt>
+          <dd>WikiRepère relève les balises visibles « référence nécessaire » de la version de l’article au moment de la collecte. Une note réutilisée peut compter dans plusieurs sections.</dd>
+          <dt>Rythme éditorial</dt>
+          <dd>Une reprise est signalée à partir de trois modifications visibles le même jour UTC après au moins sept jours complets sans modification visible dans la période. Une journée inconnue interrompt la série. La part des comptes les plus actifs correspond aux modifications des trois premiers comptes enregistrés parmi les modifications attribuées à des comptes enregistrés.</dd>
+          <dt>Modifications et échanges</dt>
+          <dd>La carte examine jusqu’à 12 modifications visibles marquées comme annulées. Les preuves lient vers le diff public. Quand la période comprend aujourd’hui en UTC, elle ajoute jusqu’à 4 diffs récents dont l’état de patrouille reste inconnu. Les résumés publics de la page Discussion permettent de regrouper certains échanges par intitulé de fil.</dd>
+          <dt>Liens récurrents</dt>
+          <dd>Pour un article, le rapport peut chercher deux adresses dans les liens actuellement indexés sur cette Wikipédia. Si plusieurs articles sont analysés ensemble, il rapproche aussi les adresses identiques des ajouts examinés. L’intensité de la couleur indique un nombre par colonne. L’interprétation du contenu se fait à partir des preuves.</dd>
+        </dl>
+        <p>Les travaux sur le conflit éditorial et la coordination ont inspiré la lecture conjointe des annulations et des échanges.</p>
+        <ul>
+          <li><a href="https://doi.org/10.1371/journal.pone.0038869">Yasseri et al., Dynamics of Conflicts in Wikipedia</a></li>
+          <li><a href="https://doi.org/10.1145/1460563.1460572">Kittur et Kraut, Harnessing the Wisdom of Crowds in Wikipedia</a></li>
+        </ul>
       </section>
 
       <section className="wr-panel">
@@ -55,7 +76,7 @@ export default function MethodPage() {
           <li><strong>Collecte fiabilisée.</strong> L’historique de révisions est partagé entre les calculs. Le rapport distingue un zéro mesuré, une collecte partielle et une donnée indisponible.</li>
           <li><strong>Cite Unseen corrigé.</strong> Le fichier de domaines d’origine a été remplacé par une section précise et versionnée. Le calcul porte sur les notes avec URL.</li>
           <li><strong>Indicateurs remplacés.</strong> Le rapport présente des annulations observées et des blocages publics agrégés. Le score global, le bonus par statut de contributeur et la liste statique de faux-nez ont été retirés du parcours.</li>
-          <li><strong>Nouveaux usages.</strong> Chronologie quotidienne, comparaison par thème, téléchargement du corpus et exports CSV et JSON.</li>
+          <li><strong>Nouveaux usages.</strong> Carte par section, preuves consultables, liens récurrents entre les articles de l’analyse, chronologie et exports CSV et JSON.</li>
         </ul>
         <p><a href="https://github.com/opinionscience/wikimetron2.0">Dépôt original de Wikimétron 2.0</a></p>
         <p><a href="https://gitlab.wikimedia.org/toolforge-repos/wikirepere">Code de WikiRepère sur GitLab Wikimédia</a></p>

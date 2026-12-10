@@ -39,7 +39,7 @@ def test_revert_tags_distinguish_edit_from_revert_action(monkeypatch):
     monkeypatch.setattr(a, "views", lambda *args: ({"2026-09-08": 0}, "ok", None))
     monkeypatch.setattr(a, "protection_events", lambda *args: ([], "ok", None))
     monkeypatch.setattr(a, "classify", lambda *args: {"items": []})
-    monkeypatch.setattr(a, "analyze_references", lambda *args: {"Article": {"status": "ok"}})
+    monkeypatch.setattr(a, "analyze_attention", lambda *args: ({}, {"status": "ok"}))
     result = a.analyze_article("Article", "fr", date(2026, 9, 8), date(2026, 9, 8))
     assert result["stats"]["reverted_edit_share"]["value"] == .5
     assert result["timeline"][0] == {

@@ -25,10 +25,10 @@ export default function App() {
       <div className="wr-workbench" ref={setupRef}>
         <section className="wr-intro" aria-labelledby="wr-home-title">
           <h1 id="wr-home-title">Explorer l’activité d’un article Wikipédia</h1>
-          <p>Suivez ses modifications et ses consultations, examinez ses références et comparez ses chiffres à un corpus thématique.</p>
+          <p>Repérez les sections qui méritent un examen et remontez aux références, aux modifications et aux discussions qui l’expliquent.</p>
           <dl className="wr-intro-index">
-            <div><dt>Chronologie</dt><dd>Consultations, modifications et annulations jour par jour.</dd></div>
-            <div><dt>Références</dt><dd>Sources citées et correspondances avec Cite Unseen.</dd></div>
+            <div><dt>Carte d’attention</dt><dd>Sources discutées, références demandées et ajouts annulés par section.</dd></div>
+            <div><dt>Activité éditoriale</dt><dd>Reprises après une période calme, concentration des modifications et discussions.</dd></div>
             <div><dt>Comparaison</dt><dd>Médianes et percentiles par thème.</dd></div>
           </dl>
         </section>
