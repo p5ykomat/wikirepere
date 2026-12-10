@@ -69,6 +69,6 @@ Liste de Meta-Wiki à la [révision 31355099](https://meta.wikimedia.org/w/index
 
 ## Deuxième passe locale
 
-Le moteur actif ne lance plus les métriques pondérées de Wikimetron. Il réutilise un seul historique paginé pour les modifications, les auteurs et les balises d’annulation. Le transport des lectures actives gère `Retry-After` et les erreurs `maxlag`. Les mesures complémentaires ont leurs propres états et dénominateurs. Les anciens modules restent consultables comme référence historique dans le dépôt et ne sont pas appelés par la fiche.
+Le moteur actif ne lance plus les métriques pondérées de Wikimetron. Il réutilise un seul historique paginé pour les modifications, les auteurs et les balises d’annulation. Le transport des lectures actives gère `Retry-After` et les erreurs `maxlag`. Les mesures complémentaires ont leurs propres états et dénominateurs. Les anciens modules restent consultables dans l’historique Git.
 
 Les vérifications couvrent la collecte partielle après un 429, un zéro mesuré, une donnée indisponible, la reprise après un point d’enregistrement, les références, les dates et les comparaisons par taille. Le parcours local de « Change.org » a été rejoué dans Chromium et les deux fichiers exportés ont été vérifiés. Les accès Enterprise et le worker avec volume partagé restent à valider sur Toolforge.

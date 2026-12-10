@@ -43,6 +43,11 @@ export default function MethodPage() {
         <a href="https://meta.wikimedia.org/wiki/Research:Language-Agnostic_Topic_Classification">Documentation du modèle Wikimédia</a>
       </section>
 
+      <section className="wr-panel">
+        <h3>Les données et l’hébergement</h3>
+        <p>WikiRepère utilise les API de Wikimédia et exécute ses analyses sur Toolforge. Cet environnement permet aussi d’évaluer les références structurées de Wikimédia Enterprise sans jeton. Les résultats actuels s’appuient sur MediaWiki pour les références.</p>
+      </section>
+
       <section className="wr-panel" id="depuis-wikimetron">
         <h3>Ce qui change depuis Wikimétron</h3>
         <p>WikiRepère est un fork de Wikimétron 2.0. Le dépôt conserve l’historique, les crédits du code d’origine et la licence GNU AGPL v3 ou ultérieure.</p>

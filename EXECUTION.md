@@ -28,3 +28,35 @@ Le port de développement par défaut de Create React App est 3000. Le backend a
 4. Mettre à jour un corpus depuis la racine du dépôt avec `python scripts/build_corpus.py --output chemin/vers/corpus.json --period AAAA-MM-JJ AAAA-MM-JJ` et conserver la période et la version du référentiel. Le même fichier permet de reprendre les mesures interrompues. Préférer un nouveau fichier pour une nouvelle période.
 
 Les requêtes directes de séries temporelles restent disponibles pour les clients existants avec une indication de couverture. L’interface de résultats réutilise les séries déjà récupérées pendant l’analyse.
+
+## Publier sur Toolforge
+
+Le code est repris depuis le [dépôt GitHub de WikiRepère](https://github.com/p5ykomat/wikirepere). Créer le compte d’outil `wikirepere` sur [Toolsadmin](https://toolsadmin.wikimedia.org/), puis créer le dépôt GitLab depuis la fiche de ce compte.
+
+Depuis le clone local, ajouter le dépôt GitLab indiqué par Toolsadmin et pousser la branche `main`.
+
+```powershell
+git remote add toolforge git@gitlab-ssh.wikimedia.org:toolforge-repos/wikirepere.git
+git push -u toolforge main
+git rev-parse HEAD
+git ls-remote toolforge refs/heads/main
+```
+
+Sous le compte d’outil `wikirepere`, construire le commit de GitLab et relever le nom exact de l’image dans la liste.
+
+```bash
+toolforge build start https://gitlab.wikimedia.org/toolforge-repos/wikirepere.git --ref main
+toolforge build show
+toolforge jobs images
+```
+
+Une fois la construction réussie, lancer le worker et le site. La variable `IMAGE` doit correspondre au nom affiché par Toolforge.
+
+```bash
+IMAGE='tool-wikirepere/tool-wikirepere:latest'
+toolforge jobs run wikirepere-worker --image "$IMAGE" --mount=all --command wikirepere-worker --continuous
+toolforge jobs run --webservice --image "$IMAGE" --mount=all --port 8000 --health-check-http /health
+toolforge jobs list
+```
+
+Vérifier `/health`, ouvrir la page de méthode, puis lancer une analyse complète et télécharger le CSV. Cette dernière étape contrôle la communication entre le service Web et le worker via le volume partagé.
