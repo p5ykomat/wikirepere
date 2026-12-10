@@ -1,22 +1,64 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ConfigurationPage from './components/ConfigurationPage';
 import ResultsPage from './components/ResultsPage';
 import MethodPage from './components/results/MethodPage';
 import Layout from './components/Layout';
 
-const initialState = { status: 'idle', results: null, error: null, progress: 0 };
+const initialState = { status: 'idle', results: null, error: null, progress: 0, selectedArticle: 0 };
+const reportStorageKey = 'wikirepere:report:v1';
+
+function restoreAnalysis() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(reportStorageKey));
+    if (Array.isArray(saved?.results?.pages) && Array.isArray(saved.results.unavailable_pages) && saved.results.period) {
+      return {
+        ...initialState,
+        status: 'completed',
+        progress: 100,
+        results: saved.results,
+        selectedArticle: Number.isInteger(saved.selectedArticle) && saved.selectedArticle >= 0 ? saved.selectedArticle : 0,
+      };
+    }
+  } catch {
+    // The report remains usable when session storage is disabled.
+  }
+  return initialState;
+}
 
 export default function App() {
-  const [analysis, setAnalysis] = useState(initialState);
+  const isMethodPage = window.location.pathname.replace(/\/$/, '') === '/methode';
+  const [analysis, setAnalysis] = useState(() => isMethodPage ? initialState : restoreAnalysis());
   const resultsRef = useRef(null);
   const setupRef = useRef(null);
+
+  useEffect(() => {
+    if (isMethodPage) return;
+    try {
+      if (analysis.status === 'completed') {
+        window.sessionStorage.setItem(reportStorageKey, JSON.stringify({
+          results: analysis.results,
+          selectedArticle: analysis.selectedArticle,
+        }));
+      } else {
+        window.sessionStorage.removeItem(reportStorageKey);
+      }
+    } catch {
+      // The report is still available in memory.
+    }
+  }, [analysis.status, analysis.results, analysis.selectedArticle, isMethodPage]);
+
+  useEffect(() => {
+    if (analysis.status === 'completed' && window.location.hash === '#resultats') {
+      resultsRef.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [analysis.status]);
 
   function startAnalysis() {
     setAnalysis({ ...initialState, status: 'loading' });
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
   }
 
-  if (window.location.pathname.replace(/\/$/, '') === '/methode') {
+  if (isMethodPage) {
     return <Layout><MethodPage /></Layout>;
   }
 
@@ -41,9 +83,10 @@ export default function App() {
           onProgressUpdate={(progress, stages) => setAnalysis(previous => ({ ...previous, progress, stages }))}
         />
       </div>
-      <div ref={resultsRef} className="wr-results-anchor">
+      <div id="resultats" ref={resultsRef} className="wr-results-anchor">
         <ResultsPage
           analysisState={analysis}
+          onArticleSelect={selectedArticle => setAnalysis(previous => ({ ...previous, selectedArticle }))}
           onNewAnalysis={() => setupRef.current?.scrollIntoView({ block: 'start' })}
           onReset={() => setAnalysis(initialState)}
         />

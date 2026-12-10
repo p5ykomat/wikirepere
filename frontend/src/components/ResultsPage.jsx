@@ -194,9 +194,8 @@ function ArticleReport({ article }) {
   );
 }
 
-export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
-  const [selected, setSelected] = useState(0);
-  const { status, results, error, progress, stages } = analysisState;
+export default function ResultsPage({ analysisState, onNewAnalysis, onReset, onArticleSelect }) {
+  const { status, results, error, progress, stages, selectedArticle = 0 } = analysisState;
   if (status === 'idle') return null;
   if (status === 'loading') return (
     <section className="wr-report" aria-busy="true" aria-labelledby="wr-loading-title">
@@ -216,7 +215,7 @@ export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
     </section>
   );
   if (!results) return null;
-  const index = Math.min(selected, Math.max(0, results.pages.length - 1));
+  const index = Math.min(selectedArticle, Math.max(0, results.pages.length - 1));
   const article = results.pages[index];
   return (
     <section className="wr-report" aria-labelledby="wr-report-title">
@@ -236,7 +235,7 @@ export default function ResultsPage({ analysisState, onNewAnalysis, onReset }) {
         <p role="status">Articles indisponibles pour cette analyse : {results.unavailable_pages.map(item => item.title).join(', ')}.</p>
       )}
       {results.pages.length > 1 && <label>Article affiché
-        <select value={index} onChange={event => setSelected(Number(event.target.value))}>
+        <select value={index} onChange={event => onArticleSelect(Number(event.target.value))}>
           {results.pages.map((item, i) => <option key={i} value={i}>{item.title} ({item.language})</option>)}
         </select>
       </label>}

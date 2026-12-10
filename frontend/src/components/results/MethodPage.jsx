@@ -9,7 +9,7 @@ export default function MethodPage() {
           <h2 id="method-title">Comment ça marche ?</h2>
           <p>Les données, les calculs et les limites de WikiRepère.</p>
         </div>
-        <a href="/">Revenir à l’analyse</a>
+        <a href="/#resultats">Revenir à l’analyse</a>
       </header>
 
       <section className="wr-panel">
