@@ -10,6 +10,7 @@ from typing import List, Optional, Dict
 import uuid
 import os
 from datetime import datetime, timezone
+from time import monotonic
 import logging
 from collections import Counter
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from wikimetron.discovery import check_period, discover
 from wikimetron.circulation import check_day, track, validate_subject
 from wikimetron.corpus import MIN_COMPARE, comparison, load_corpus, validate_dates
 from wikimetron.tasks import TaskStore
+from wikimetron.live import explain, public_feed
 from wikimetron.transport import SourceError
 
 # ────────────────────────────────────────────────────────────────────
@@ -92,6 +94,8 @@ class TaskResponse(BaseModel):
 # ────────────────────────────────────────────────────────────────────
 task_store = TaskStore()
 submit_lock = Lock()
+live_review_lock = Lock()
+live_review_after = 0
 external_worker = os.getenv("WIKIREPERE_WORKER") == "external"
 
 
@@ -194,7 +198,32 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 4}
+    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 5}
+
+
+@app.get("/api/live")
+def get_live_feed():
+    return JSONResponse(public_feed(), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/live/{revision}/review")
+def review_live_revision(revision: int):
+    global live_review_after
+    row = next((row for row in public_feed()["rows"] if row["id"] == revision and len(row["signals"]) >= 2), None)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Cette modification ne remplit plus les critères du flux.")
+    if not live_review_lock.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Une lecture est en cours. Réessayez dans quelques instants.")
+    if monotonic() < live_review_after:
+        live_review_lock.release()
+        raise HTTPException(status_code=429, detail="Attendez quelques secondes avant de relancer une lecture.")
+    try:
+        return explain(row)
+    except (SourceError, KeyError, ValueError, TypeError) as error:
+        raise HTTPException(status_code=503, detail="Le diff ou le modèle est temporairement indisponible.") from error
+    finally:
+        live_review_after = monotonic() + 5
+        live_review_lock.release()
 
 # ────────────────────────────────────────────────────────────────────
 # ENDPOINTS PRINCIPAUX (multi-lang)

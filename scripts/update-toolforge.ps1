@@ -90,12 +90,13 @@ switch ($Step) {
         } else {
             Invoke-Toolforge 'become wikirepere toolforge jobs restart webservice'
         }
+        Invoke-Toolforge "become wikirepere bash -lc 'if toolforge jobs show wikirepere-live >/dev/null 2>&1; then toolforge jobs restart wikirepere-live; else toolforge jobs run wikirepere-live --image tool-wikirepere/tool-wikirepere:latest --mount=all --continuous --command wikirepere-live; fi'"
         Invoke-Toolforge 'become wikirepere toolforge jobs list'
         $healthOk = $false
         for ($attempt = 0; $attempt -lt 12; $attempt++) {
             try {
                 $health = Invoke-RestMethod -Uri 'https://wikirepere.toolforge.org/health' -TimeoutSec 5
-                if ($health.status -eq 'healthy' -and $health.editorial_models -eq 1 -and $health.report_revision -eq 4) {
+                if ($health.status -eq 'healthy' -and $health.editorial_models -eq 1 -and $health.report_revision -eq 5) {
                     $healthOk = $true
                     break
                 }
@@ -120,5 +121,19 @@ exit 1
 '@
         ($checkMiniLM -replace '\r','') | & $wikiRepereSsh -T $bastion  'become wikirepere bash -s'
         if ($LASTEXITCODE -ne 0) { throw 'MiniLM ne signale pas encore sa disponibilité.' }
+        for ($attempt = 0; $attempt -lt 12; $attempt++) {
+            try {
+                $live = Invoke-RestMethod -Uri 'https://wikirepere.toolforge.org/api/live' -TimeoutSec 5
+                if ($live.status -eq 'live') {
+                    Write-Host 'Flux Wikimedia actif'
+                    return
+                }
+            } catch {
+                Write-Verbose $_.Exception.Message
+            }
+            Start-Sleep -Seconds 5
+        }
+        Invoke-Toolforge 'become wikirepere toolforge jobs show wikirepere-live'
+        throw 'Le site est en ligne. Le flux Wikimedia ne signale pas encore sa disponibilité.'
     }
 }

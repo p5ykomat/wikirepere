@@ -22,7 +22,11 @@
 .wr-site-header { border-top: 5px solid var(--wr-accent); border-bottom: 1px solid var(--wr-border); }
 .wr-site-nav, .wr-site-main, .wr-site-footer { width: min(100% - 3rem, 74rem); margin-inline: auto; }
 .wr-site-nav { min-height: 4.5rem; display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
-.wr-site .wr-wordmark { color: var(--wr-ink); font-family: Georgia, serif; font-weight: 700; font-size: clamp(1.35rem, 3vw, 1.7rem); text-decoration: none; }
+.wr-site .wr-wordmark { display: inline-flex; align-items: center; gap: .55rem; color: var(--wr-ink); font-family: Georgia, serif; font-weight: 700; font-size: clamp(1.35rem, 3vw, 1.7rem); text-decoration: none; }
+.wr-brand-mark { display: inline-grid; place-items: center; width: 1.65rem; height: 1.65rem; background: #42296d; border-radius: .4rem; position: relative; }
+.wr-brand-mark::before { content: ''; width: .9rem; height: .9rem; border: 1px solid #fff; border-radius: 50%; }
+.wr-brand-mark::after { content: ''; position: absolute; width: .38rem; height: .38rem; background: #f0c886; border-radius: 50%; top: .36rem; right: .37rem; }
+.wr-site-nav nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 .95rem; }
 .wr-site-nav nav a { min-height: 2.75rem; display: inline-flex; align-items: center; font-weight: 600; font-size: .92rem; }
 .wr-workbench { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: clamp(2rem, 6vw, 6rem); padding-block: clamp(2.5rem, 8vw, 6.25rem); }
 .wr-intro { padding-top: .5rem; }
@@ -57,11 +61,33 @@
 .wr-site-footer a { display: inline-flex; min-height: 2.75rem; align-items: center; }
 .wr-results-anchor, .wr-report { scroll-margin-block-start: 1rem; }
 
+.wr-portal { padding-block: clamp(3rem, 8vw, 7rem); }
+.wr-portal > header { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+.wr-portal h1 { font: 500 clamp(2.6rem, 6vw, 5rem)/1.02 Georgia, serif; letter-spacing: -.055em; margin: 0 0 .8rem; }
+.wr-portal > header p { color: var(--wr-muted); margin: 0; font-size: 1.1rem; }
+.wr-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.85rem, 2.4vw, 1.75rem); }
+.wr-site .wr-path { display: grid; grid-template-rows: auto auto 1fr auto; gap: 1rem; border: 1px solid var(--wr-border); border-top: 5px solid var(--wr-path-color); border-radius: 1rem; color: var(--wr-ink); text-decoration: none; padding: clamp(1.25rem, 4vw, 2.5rem); background: white; }
+.wr-path-article { --wr-path-color: #573493; --wr-path-wash: #efe8f8; }
+.wr-path-live { --wr-path-color: #187060; --wr-path-wash: #e2f2eb; }
+.wr-site .wr-path:hover { background: var(--wr-path-wash); border-color: var(--wr-path-color); }
+.wr-path h2 { font: 600 clamp(1.5rem, 3vw, 2.5rem)/1.1 Georgia, serif; margin: 0; letter-spacing: -.031em; }
+.wr-path p { color: var(--wr-muted); margin: 0; max-width: 39ch; }
+.wr-path-action { font-weight: 700; color: var(--wr-path-color); }
+.wr-path-action small { border: 1px solid currentColor; border-radius: 2rem; padding: .12em .65em; margin-left: .4rem; font-size: .73rem; }
+.wr-path-figure { display: flex; align-items: center; justify-content: center; gap: .28rem; width: 3.4rem; height: 3.4rem; background: var(--wr-path-wash); color: var(--wr-path-color); border-radius: .7rem; }
+.wr-path-figure-article { flex-direction: column; }
+.wr-path-figure-article i { width: 1.55rem; height: .15rem; border-radius: 1rem; background: currentColor; }
+.wr-path-figure-article i:last-child { width: .9rem; }
+.wr-path-figure-live i { width: .23rem; height: .85rem; border-radius: 1rem; background: currentColor; }
+.wr-path-figure-live i:nth-child(2) { height: 1.4rem; }
+.wr-path-figure-live i:last-child { height: 1.1rem; }
+
 @media (max-width: 760px) {
   .wr-site-nav, .wr-site-main, .wr-site-footer { width: calc(100% - 2rem); }
   .wr-workbench { grid-template-columns: 1fr; gap: 1.65rem; padding-block: 2rem; }
   .wr-intro h1 { max-width: 16ch; }
   .wr-intro-index { display: none; }
+  .wr-paths { grid-template-columns: 1fr; }
 }
 @media (max-width: 415px) {
   .wr-article-fields { grid-template-columns: 1fr; }

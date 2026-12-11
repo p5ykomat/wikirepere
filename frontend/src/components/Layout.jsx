@@ -7,10 +7,10 @@ export default function Layout({ children }) {
       <a className="wr-skip" href="#contenu">Aller au contenu</a>
       <header className="wr-site-header">
         <div className="wr-site-nav">
-          <a className="wr-wordmark" href="/">WikiRepère</a>
+          <a className="wr-wordmark" href="/"><span className="wr-brand-mark" aria-hidden="true" />WikiRepère</a>
           <nav aria-label="Navigation principale">
-            <a href="/decouvrir">Découvrir des passages</a>
-            <a href="/methode">Comment ça marche ?</a>
+            <a href="/analyser">Analyser un article</a>
+            <a href="/direct">Observer en direct</a>
           </nav>
         </div>
       </header>

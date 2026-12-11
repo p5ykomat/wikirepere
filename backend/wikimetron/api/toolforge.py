@@ -20,6 +20,9 @@ async def site_index():
 # The development API responds at '/'. In production that URL serves the UI.
 app.router.routes[:] = [route for route in app.router.routes if route.path != "/"]
 app.add_api_route("/", site_index, include_in_schema=False)
+app.add_api_route("/analyser", site_index, include_in_schema=False)
 app.add_api_route("/methode", site_index, include_in_schema=False)
 app.add_api_route("/decouvrir", site_index, include_in_schema=False)
+app.add_api_route("/direct", site_index, include_in_schema=False)
+app.add_api_route("/direct/methode", site_index, include_in_schema=False)
 app.mount("/", StaticFiles(directory=FRONTEND_DIST), name="frontend")

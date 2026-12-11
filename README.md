@@ -4,6 +4,8 @@ WikiRepère analyse l’activité éditoriale et les références d’articles d
 
 Le parcours « Découvrir des passages » part des modifications publiques marquées comme annulées, sans liste d’articles préalable. Le suivi ponctuel recherche aussi des réapparitions d’un extrait et des ajouts ou retraits d’une adresse Web, puis compare une journée aux mêmes jours des trois semaines précédentes.
 
+La veille en direct affiche les modifications et créations publiques sur Wikipédia en français, hors robots signalés. Elle échantillonne les diffs pour construire une carte des signaux par tranches de cinq minutes. Une lecture avec Qwen est proposée sur les diffs où plusieurs critères se rencontrent.
+
 ## Comment ça marche ?
 
 1. Saisissez un titre ou une URL Wikipédia et choisissez une période d’observation en UTC.

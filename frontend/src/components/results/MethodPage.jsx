@@ -6,10 +6,10 @@ export default function MethodPage() {
     <article className="wr-report" aria-labelledby="method-title">
       <header className="wr-report-header">
         <div>
-          <h2 id="method-title">Comment ça marche ?</h2>
-          <p>Les données, les calculs et les limites de WikiRepère.</p>
+          <h2 id="method-title">Comment fonctionne l’analyse d’articles ?</h2>
+          <p>Les sources, indicateurs et comparaisons de l’analyse d’articles.</p>
         </div>
-        <a href="/#resultats">Revenir à l’analyse</a>
+        <a href="/analyser#resultats">Revenir à l’analyse</a>
       </header>
 
       <section className="wr-panel">

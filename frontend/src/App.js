@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ConfigurationPage from './components/ConfigurationPage';
 import DiscoveryPage from './components/DiscoveryPage';
+import HomePage from './components/HomePage';
+import LivePage, { LiveMethod } from './components/LivePage';
 import ResultsPage from './components/ResultsPage';
 import MethodPage from './components/results/MethodPage';
 import Layout from './components/Layout';
@@ -29,13 +31,14 @@ function restoreAnalysis() {
 
 export default function App() {
   const route = window.location.pathname.replace(/\/$/, '');
-  const [analysis, setAnalysis] = useState(() => route ? initialState : restoreAnalysis());
+  const isAnalysis = route === '/analyser' || (!route && window.location.hash === '#resultats');
+  const [analysis, setAnalysis] = useState(() => isAnalysis ? restoreAnalysis() : initialState);
   const resultsRef = useRef(null);
   const setupRef = useRef(null);
   const runAnalysisRef = useRef(null);
 
   useEffect(() => {
-    if (route) return;
+    if (!isAnalysis) return;
     try {
       if (analysis.status === 'completed') {
         window.sessionStorage.setItem(reportStorageKey, JSON.stringify({
@@ -48,7 +51,7 @@ export default function App() {
     } catch {
       // The report is still available in memory.
     }
-  }, [analysis.status, analysis.results, analysis.selectedArticle, route]);
+  }, [analysis.status, analysis.results, analysis.selectedArticle, isAnalysis]);
 
   useEffect(() => {
     if (analysis.status !== 'completed') return;
@@ -93,6 +96,10 @@ export default function App() {
   if (route === '/decouvrir') {
     return <Layout><DiscoveryPage /></Layout>;
   }
+  if (route === '/direct' || route === '/direct/methode') {
+    return <Layout>{route === '/direct' ? <LivePage /> : <LiveMethod />}</Layout>;
+  }
+  if (!isAnalysis) return <Layout><HomePage /></Layout>;
 
   return (
     <Layout>
@@ -100,6 +107,7 @@ export default function App() {
         <section className="wr-intro" aria-labelledby="wr-home-title">
           <h1 id="wr-home-title">Explorer l’activité d’un article Wikipédia</h1>
           <p>Repérez les sections qui méritent un examen et remontez aux références, aux modifications et aux discussions qui l’expliquent.</p>
+          <p><a href="/methode">Comment ça marche ?</a></p>
           <dl className="wr-intro-index">
             <div><dt>Carte d’attention</dt><dd>Sources discutées, références demandées et ajouts annulés par section.</dd></div>
             <div><dt>Activité éditoriale</dt><dd>Reprises après une période calme, concentration des modifications et discussions.</dd></div>
