@@ -19,6 +19,8 @@ from urllib.parse import unquote, urlsplit
 from wikimetron.metrics.recurrences_entre_articles import repeated_links
 from wikimetron.article_analysis import SCHEMA, analyze_article, day_range, editor_class, metadata, revisions, views
 from wikimetron.editorial_models import analyze_enrichments
+from wikimetron.discovery import check_period, discover
+from wikimetron.circulation import check_day, track, validate_subject
 from wikimetron.corpus import MIN_COMPARE, comparison, load_corpus, validate_dates
 from wikimetron.tasks import TaskStore
 from wikimetron.transport import SourceError
@@ -59,6 +61,12 @@ class AnalyzeRequest(BaseModel):
     start_date: str
     end_date: str
     default_language: Optional[str] = "fr"  # utilisé uniquement si une page n’a pas de langue
+
+class DiscoveryRequest(BaseModel):
+    start_date: str
+    end_date: str
+    excerpt: str = ""
+    link: str = ""
 
 class PageviewsRequest(BaseModel):
     pages: List[str]
@@ -133,6 +141,13 @@ def run_analysis_background(task_id: str, request_data: dict):
     try:
         update_task_status(task_id, status="running")
         first, last = validate_dates(request_data["start_date"], request_data["end_date"])
+        if request_data.get("mode") == "discovery":
+            def progress(stages):
+                update_task_status(task_id, stages=stages)
+            excerpt, link = request_data.get("excerpt", ""), request_data.get("link", "")
+            result = track(last, excerpt, link, progress) if excerpt or link else discover(first, last, progress)
+            update_task_status(task_id, status="completed", results=result)
+            return
         page_infos, _, _ = prepare_pages_and_languages(request_data["pages"], request_data["default_language"])
         dataset = load_corpus()
         previous = task_store.get(task_id) or {}
@@ -179,7 +194,7 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 2}
+    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 4}
 
 # ────────────────────────────────────────────────────────────────────
 # ENDPOINTS PRINCIPAUX (multi-lang)
@@ -264,6 +279,46 @@ async def analyze_pages(request: AnalyzeRequest, background_tasks: BackgroundTas
         estimated_time=len(request.pages) * 10,
         languages=lang_counts,
     )
+
+@app.post("/api/discover", response_model=TaskResponse)
+def launch_discovery(request: DiscoveryRequest, background_tasks: BackgroundTasks):
+    now = datetime.now(timezone.utc)
+    excerpt, link = request.excerpt.strip(), request.link.strip()
+    try:
+        first, last = validate_dates(request.start_date, request.end_date)
+        if excerpt or link:
+            validate_subject(excerpt, link)
+            check_day(last, now)
+            if first != last:
+                raise ValueError("Le suivi compare une journée aux trois mêmes jours des semaines précédentes.")
+        else:
+            check_period(first, last, now.date())
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    parameters = {**request.model_dump(), "excerpt": excerpt, "link": link, "mode": "discovery"}
+    with submit_lock:
+        task_store.prune(ttl_seconds=86400)
+        active = 0
+        discovery_active = False
+        for task_id, job in task_store.jobs():
+            saved_request = job.get("request", {})
+            pending = job["status"] in {"queued", "running"}
+            active += pending
+            discovery_active |= pending and saved_request.get("mode") == "discovery"
+            recent = job["status"] == "completed" and (now - datetime.fromisoformat(job["updated_at"])).total_seconds() < 900
+            if saved_request == parameters and (pending or recent):
+                return TaskResponse(task_id=task_id, status=job["status"])
+        if discovery_active or active >= 8:
+            raise HTTPException(status_code=503, detail="Une collecte est déjà en cours. Réessayez dans quelques minutes.")
+        task_id = str(uuid.uuid4())
+        task_store.write(task_id, {
+            "status": "queued", "created_at": now.isoformat(), "updated_at": now.isoformat(),
+            "request": parameters, "processed_pages": 0,
+        })
+    if not external_worker:
+        background_tasks.add_task(run_analysis_background, task_id, parameters)
+    return TaskResponse(task_id=task_id, status="queued")
+
 
 # ────────────────────────────────────────────────────────────────────
 # Timeseries: Pageviews (multi-lang)

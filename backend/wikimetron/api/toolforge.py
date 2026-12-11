@@ -21,4 +21,5 @@ async def site_index():
 app.router.routes[:] = [route for route in app.router.routes if route.path != "/"]
 app.add_api_route("/", site_index, include_in_schema=False)
 app.add_api_route("/methode", site_index, include_in_schema=False)
+app.add_api_route("/decouvrir", site_index, include_in_schema=False)
 app.mount("/", StaticFiles(directory=FRONTEND_DIST), name="frontend")

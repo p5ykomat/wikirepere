@@ -74,12 +74,14 @@ def exact_pairs(items):
     ]
 
 
-def lexical_pairs(items):
+def lexical_pairs(items, *, anchor_id=None):
     signatures = [Counter(re.findall(r"\w+", literal_key(item["text"]))) for item in items]
     pairs = []
     for index, left in enumerate(items):
         for other in range(index + 1, len(items)):
             right = items[other]
+            if anchor_id is not None and anchor_id not in (left["id"], right["id"]):
+                continue
             if left["page_id"] == right["page_id"] or literal_key(left["text"]) == literal_key(right["text"]):
                 continue
             a, b = signatures[index], signatures[other]
@@ -100,7 +102,7 @@ def atomic_json(path, data):
             temp.unlink(missing_ok=True)
 
 
-def minilm_pairs(items):
+def minilm_pairs(items, *, anchor_id=None):
     directory = os.getenv("WIKIREPERE_SEMANTIC_DIR")
     if len({item["page_id"] for item in items}) < 2:
         return {"status": "not_applicable", "items": []}
@@ -132,6 +134,7 @@ def minilm_pairs(items):
             for index, left in enumerate(items)
             for other, right in enumerate(items[index + 1:], index + 1)
             if left["page_id"] != right["page_id"] and literal_key(left["text"]) != literal_key(right["text"])
+            and (anchor_id is None or anchor_id in (left["id"], right["id"]))
             and math.isfinite(matrix[index][other]) and 0.50 <= matrix[index][other] <= 1.01
         ]
     except (OSError, ValueError, KeyError, TypeError):

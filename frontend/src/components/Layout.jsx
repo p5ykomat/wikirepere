@@ -9,6 +9,7 @@ export default function Layout({ children }) {
         <div className="wr-site-nav">
           <a className="wr-wordmark" href="/">WikiRepère</a>
           <nav aria-label="Navigation principale">
+            <a href="/decouvrir">Découvrir des passages</a>
             <a href="/methode">Comment ça marche ?</a>
           </nav>
         </div>

@@ -116,7 +116,7 @@ def process_pending(directory, pending, tokenizer, model):
             return
         body = json.loads(pending.read_text(encoding="utf-8"))
         texts = body["texts"]
-        if body["version"] != REVISION or not isinstance(texts, list) or not 1 <= len(texts) <= 30:
+        if body["version"] != REVISION or not isinstance(texts, list) or not 1 <= len(texts) <= 56:
             raise ValueError("lot invalide")
         if any(not isinstance(text, str) or not text or len(text) > 420 for text in texts):
             raise ValueError("extrait invalide")

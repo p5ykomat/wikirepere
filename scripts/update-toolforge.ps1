@@ -95,7 +95,7 @@ switch ($Step) {
         for ($attempt = 0; $attempt -lt 12; $attempt++) {
             try {
                 $health = Invoke-RestMethod -Uri 'https://wikirepere.toolforge.org/health' -TimeoutSec 5
-                if ($health.status -eq 'healthy' -and $health.editorial_models -eq 1 -and $health.report_revision -eq 2) {
+                if ($health.status -eq 'healthy' -and $health.editorial_models -eq 1 -and $health.report_revision -eq 4) {
                     $healthOk = $true
                     break
                 }

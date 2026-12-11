@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ConfigurationPage from './components/ConfigurationPage';
+import DiscoveryPage from './components/DiscoveryPage';
 import ResultsPage from './components/ResultsPage';
 import MethodPage from './components/results/MethodPage';
 import Layout from './components/Layout';
@@ -27,14 +28,14 @@ function restoreAnalysis() {
 }
 
 export default function App() {
-  const isMethodPage = window.location.pathname.replace(/\/$/, '') === '/methode';
-  const [analysis, setAnalysis] = useState(() => isMethodPage ? initialState : restoreAnalysis());
+  const route = window.location.pathname.replace(/\/$/, '');
+  const [analysis, setAnalysis] = useState(() => route ? initialState : restoreAnalysis());
   const resultsRef = useRef(null);
   const setupRef = useRef(null);
   const runAnalysisRef = useRef(null);
 
   useEffect(() => {
-    if (isMethodPage) return;
+    if (route) return;
     try {
       if (analysis.status === 'completed') {
         window.sessionStorage.setItem(reportStorageKey, JSON.stringify({
@@ -47,7 +48,7 @@ export default function App() {
     } catch {
       // The report is still available in memory.
     }
-  }, [analysis.status, analysis.results, analysis.selectedArticle, isMethodPage]);
+  }, [analysis.status, analysis.results, analysis.selectedArticle, route]);
 
   useEffect(() => {
     if (analysis.status !== 'completed') return;
@@ -86,8 +87,11 @@ export default function App() {
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
   }
 
-  if (isMethodPage) {
+  if (route === '/methode') {
     return <Layout><MethodPage /></Layout>;
+  }
+  if (route === '/decouvrir') {
+    return <Layout><DiscoveryPage /></Layout>;
   }
 
   return (
@@ -99,7 +103,7 @@ export default function App() {
           <dl className="wr-intro-index">
             <div><dt>Carte d’attention</dt><dd>Sources discutées, références demandées et ajouts annulés par section.</dd></div>
             <div><dt>Activité éditoriale</dt><dd>Reprises après une période calme, concentration des modifications et discussions.</dd></div>
-            <div><dt>Entre articles</dt><dd>Retrouvez les passages répétés et ouvrez les échanges qui les éclairent.</dd></div>
+            <div><dt><a href="/decouvrir">Découvrir des passages récurrents</a></dt><dd>Explorez les annulations sur Wikipédia en français sans choisir d’article à l’avance.</dd></div>
           </dl>
         </section>
 

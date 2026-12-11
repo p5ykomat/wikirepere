@@ -18,7 +18,7 @@ def address_key(value):
     return None
 
 
-def current_mentions(wiki, page_id, candidates):
+def current_mentions(wiki, page_id, candidates, *, max_requests=1):
     """Sample current links on other main-namespace pages for two selected URLs."""
     results = []
     unique = {}
@@ -28,21 +28,29 @@ def current_mentions(wiki, page_id, candidates):
             unique.setdefault(key, value)
     for key, value in list(unique.items())[:2]:
         query = key[0] + key[2] + ("?" + key[3] if key[3] else "")
-        try:
-            data = request_json(wiki + "/w/api.php", params={
-                "action": "query", "format": "json", "formatversion": 2, "maxlag": 5,
-                "list": "exturlusage", "euquery": query, "eunamespace": 0, "eulimit": 20,
-            })
-            pages = {
-                row["pageid"]: {"title": row["title"], "url": f"{wiki}/wiki/{quote(row['title'].replace(' ', '_'))}"}
-                for row in data["query"]["exturlusage"]
-                if row["pageid"] != page_id and address_key(row["url"]) == key
-            }
-        except (SourceError, KeyError, TypeError):
-            results.append({"url": value, "status": "unavailable", "pages": []})
-            continue
-        results.append({"url": value, "status": "partial" if "continue" in data else "ok",
-                        "pages": list(pages.values())})
+        pages = {}
+        continuation = {}
+        status = "partial"
+        for attempt in range(max_requests):
+            try:
+                data = request_json(wiki + "/w/api.php", params={
+                    "action": "query", "format": "json", "formatversion": 2, "maxlag": 5,
+                    "list": "exturlusage", "euquery": query, "eunamespace": 0,
+                    "eulimit": 100 if max_requests > 1 else 20, **continuation,
+                })
+                for row in data["query"]["exturlusage"]:
+                    if row["pageid"] != page_id and address_key(row["url"]) == key:
+                        pages[row["pageid"]] = {
+                            "title": row["title"], "url": f"{wiki}/wiki/{quote(row['title'].replace(' ', '_'))}",
+                        }
+            except (SourceError, KeyError, TypeError):
+                status = "unavailable" if not attempt else "partial"
+                break
+            continuation = data.get("continue")
+            if not continuation:
+                status = "ok"
+                break
+        results.append({"url": value, "status": status, "pages": list(pages.values())})
     return results
 
 

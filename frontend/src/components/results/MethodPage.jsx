@@ -22,6 +22,21 @@ export default function MethodPage() {
         </ol>
       </section>
 
+      <section className="wr-panel" id="decouverte">
+        <h3>Découvrir des passages sans choisir d’article</h3>
+        <p>Pour chaque créneau de 6 heures, WikiRepère consulte jusqu’à 40 entrées signalées comme annulées par MediaWiki et lit jusqu’à deux modifications sur des articles différents. Il retient le premier extrait exploitable de chaque modification lue. La date affichée est celle de l’ajout original.</p>
+        <p>Le rapport distingue les répétitions exactes des rapprochements proposés par MiniLM et interprétés par Qwen. En cas d’indisponibilité de MiniLM, il compare les mots en commun. Une annulation et une ressemblance servent à retrouver les modifications à lire et leur contexte.</p>
+        <p>La recherche couvre de 1 à 7 jours dans les 30 derniers jours sur Wikipédia en français. Le rapport indique combien de créneaux et de modifications ont pu être lus.</p>
+        <a href="/decouvrir">Ouvrir le module de découverte</a>
+      </section>
+
+      <section className="wr-panel" id="suivi">
+        <h3>Suivre un extrait ou une adresse</h3>
+        <p>La recherche part d’un extrait public ou d’une adresse Web exacte. Elle échantillonne des modifications récentes, qu’elles aient été annulées ou non, et examine aussi l’historique d’un maximum de quatre articles suggérés par la recherche ou l’index des liens. Les mêmes articles sont vérifiés pour les quatre journées.</p>
+        <p>Les passages identiques et les reformulations jugées équivalentes par Qwen comptent dans le suivi. Le rapport présente aussi les relations incertaines à relire. La vérification de présence cherche les formulations exactes retenues dans des révisions actuelles. Pour les adresses, le rapport distingue les ajouts, les retraits dans les diffs et les pages qui citent encore le lien selon l’index.</p>
+        <p>La journée étudiée est comparée aux mêmes jours des trois semaines précédentes. Une hausse est signalée à partir de trois articles et d’un nombre supérieur aux trois jours de référence, lorsque la couverture permet la comparaison. Les nombres décrivent l’échantillon examiné.</p>
+      </section>
+
       <section className="wr-panel">
         <h3>Lire la carte d’attention</h3>
         <dl>

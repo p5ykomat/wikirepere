@@ -6,6 +6,7 @@ const stages = {
   recurrences: 'Passages rapprochés par MiniLM',
   claims: 'Comparaison des passages par Lift Wing',
   discussions: 'Synthèses des discussions par Lift Wing',
+  comparison: 'Comparaison des extraits',
 };
 
 const statuses = {
@@ -33,22 +34,23 @@ export function AnalysisStages({ progress, stages: current }) {
   </ul>;
 }
 
-function Proof({ item, tag }) {
+function Proof({ item, tag, onTrack }) {
   return <div className="wr-editorial-proof">
     <strong>{tag} · {item.title}</strong>
     <p>{item.text}</p>
     <a href={item.url}>Ouvrir le diff du {item.date.slice(0, 10)}</a>
+    {onTrack && <button type="button" className="wr-text-button" onClick={() => onTrack(item.text)}>Suivre cet extrait</button>}
   </div>;
 }
 
-function PairList({ pairs, exact = false }) {
+export function PairList({ pairs, exact = false, onTrack }) {
   return <ul className="wr-editorial-pairs">{pairs.map(({ left, right, score, relation }) =>
     <li key={left.id + ':' + right.id}>
       <div className="wr-editorial-pair-title">
         <strong>{exact ? 'Même passage' : relations[relation] || 'Relation non établie'}</strong>
         {score != null && <span>Proximité {percent.format(score)}</span>}
       </div>
-      <div className="wr-editorial-proof-grid"><Proof item={left} tag="A" /><Proof item={right} tag="B" /></div>
+      <div className="wr-editorial-proof-grid"><Proof item={left} tag="A" onTrack={onTrack} /><Proof item={right} tag="B" onTrack={onTrack} /></div>
     </li>)}</ul>;
 }
 

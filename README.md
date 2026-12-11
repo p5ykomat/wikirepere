@@ -2,6 +2,8 @@
 
 WikiRepère analyse l’activité éditoriale et les références d’articles de Wikipédia. Le premier référentiel compare des articles de Wikipédia en français.
 
+Le parcours « Découvrir des passages » part des modifications publiques marquées comme annulées, sans liste d’articles préalable. Le suivi ponctuel recherche aussi des réapparitions d’un extrait et des ajouts ou retraits d’une adresse Web, puis compare une journée aux mêmes jours des trois semaines précédentes.
+
 ## Comment ça marche ?
 
 1. Saisissez un titre ou une URL Wikipédia et choisissez une période d’observation en UTC.
