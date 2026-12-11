@@ -1,7 +1,7 @@
 from wikimetron.metrics.annulations_par_section import diff_rows, revision_sections
 from wikimetron.metrics.attention import link_findings
 from wikimetron.metrics.discussion import summarize_discussion
-from wikimetron.metrics.domaines_bloques import load_rules
+from wikimetron.metrics.domaines_bloques import load_rules, rule_coverage
 from wikimetron.metrics.recurrences_entre_articles import repeated_links
 from wikimetron.metrics.references_demandees import article_sections
 from wikimetron.metrics.sources_discutees import parse_ods
@@ -30,6 +30,53 @@ def test_source_and_blocking_path_evidence(monkeypatch):
                                        ods, [("Local", rules, paths, skipped, ref)])
     assert [item["domain"] for item in discussed] == ["example.org"]
     assert {item["domain"] for item in blocked} == {"example.net", "example.org"}
+
+
+def test_rule_counts_include_article_links_and_count_each_rule_once(monkeypatch):
+    from wikimetron.metrics import attention, domaines_bloques
+    monkeypatch.setattr(domaines_bloques, "source_page", lambda *_: (
+        3, "# commentaire\n<pre>\n" + r"\bexample\.org\b" + "\n" + r"\bexample\.net\b" + "\n"
+        + r"foo(a|b)" + "\n</pre>\n",
+    ))
+    rules, paths, skipped, ref = load_rules("https://example.test", "Spam blacklist", 1)
+    lists = [("Local", rules, paths, skipped, ref), ("Indisponible", None, [], 0, None)]
+    monkeypatch.setattr(attention, "blocked_sources", lambda _: lists)
+    monkeypatch.setattr(attention, "get_snapshot", lambda: None)
+    monkeypatch.setattr(attention, "current_mentions", lambda *_: [])
+    monkeypatch.setattr(attention, "collect_diffs", lambda *_: {
+        "status": "ok", "items": [{"kind": "recent", "urls": ["https://example.net"]}],
+    })
+    monkeypatch.setattr(attention, "parse_page", lambda *_, **__: {"text": """
+        <p><a class="external text" href="https://example.org/a">premier lien</a>
+        <a rel="mw:ExtLink" href="https://sub.example.org/b">second lien</a></p>
+    """})
+
+    report, _ = attention.analyze_attention({"lastrevid": 3, "pageid": 8}, "fr", [], "ok", False)
+    assert report["block_lists"] == [
+        {"label": "Local", "status": "partial", "source": ref, "total": 3, "checked": 2, "skipped": 1, "matched": 1},
+        {"label": "Indisponible", "status": "unavailable", "source": None,
+         "total": None, "checked": None, "skipped": None, "matched": None},
+    ]
+    assert rule_coverage(lists, [])[0]["matched"] == 0
+
+
+def test_recent_block_lists_refresh_at_next_minute(monkeypatch):
+    from wikimetron.metrics import domaines_bloques as blocks
+
+    calls = []
+
+    def source(*_):
+        calls.append(True)
+        return len(calls), r"\bexample\.org\b"
+
+    monkeypatch.setattr(blocks, "source_page", source)
+    blocks.recent_source_page.cache_clear()
+    try:
+        assert blocks.load_rules("https://example.test", "Spam blacklist", 10)[3].endswith("oldid=1")
+        assert blocks.load_rules("https://example.test", "Spam blacklist", 10)[3].endswith("oldid=1")
+        assert blocks.load_rules("https://example.test", "Spam blacklist", 11)[3].endswith("oldid=2")
+    finally:
+        blocks.recent_source_page.cache_clear()
 
 
 def test_diff_section_only_when_added_line_has_unique_location():

@@ -4,11 +4,13 @@ from collections import Counter
 import logging
 from time import time
 
+from bs4 import BeautifulSoup
+
 from ..transport import SourceError
 from .annulations_par_section import collect_diffs
 from .cite_unseen import get_snapshot, host, http_url, measure_references, parse_page, reference_links
-from .domaines_bloques import blocked_matches, blocked_sources
-from .recurrences_entre_articles import current_mentions
+from .domaines_bloques import blocked_matches, blocked_sources, rule_coverage
+from .recurrences_entre_articles import address_key, current_mentions
 from .references_demandees import article_sections
 from .sources_discutees import discussed_sources, matching_domains
 
@@ -62,7 +64,12 @@ def analyze_attention(page, lang, rows, history_status, include_recent):
             discussions, ods_url = discussed_sources()
         except (SourceError, ValueError, KeyError, IndexError, TypeError) as error:
             logger.warning("French source discussions unavailable: %s", error)
-    lists = blocked_sources(wiki) if notes or rows else []
+    lists = blocked_sources(wiki)
+    article_links = {url.geturl() for links in notes.values() for url in links}
+    article_links.update(link["href"] for link in BeautifulSoup(html, "html.parser").select(
+        'a.external[href], a[rel~="mw:ExtLink"][href]'
+    ))
+    addresses = {(key[0], key[2]) for url in article_links if (key := address_key(url))}
     diffs = collect_diffs(wiki, rows, sections, include_recent, history_status)
     reverted_counts = Counter()
     for item in diffs["items"]:
@@ -96,7 +103,6 @@ def analyze_attention(page, lang, rows, history_status, include_recent):
         "requests_status": "ok" if lang == "fr" else "not_applicable",
         "discussion_status": "ok" if ods_url else ("not_applicable" if lang != "fr" or not notes and not rows else "unavailable"),
         "discussion_source": ods_url,
-        "block_lists": [{"label": label, "status": "unavailable" if not url else "partial" if skipped else "ok",
-                         "skipped": skipped, "source": url} for label, _, _, skipped, url in lists],
+        "block_lists": rule_coverage(lists, addresses),
         "unassigned_reverted_additions": reverted_counts[None],
     }, cite

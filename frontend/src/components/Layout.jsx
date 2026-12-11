@@ -10,6 +10,7 @@ export default function Layout({ children }) {
           <a className="wr-wordmark" href="/"><span className="wr-brand-mark" aria-hidden="true" />WikiRepère</a>
           <nav aria-label="Navigation principale">
             <a href="/analyser">Analyser un article</a>
+            <a href="/liens">Scanner les liens</a>
             <a href="/direct">Observer en direct</a>
           </nav>
         </div>

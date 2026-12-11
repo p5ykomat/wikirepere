@@ -13,8 +13,7 @@ STRUCTURED = "MediaWiki:BlockedExternalDomains.json"
 
 
 @lru_cache(maxsize=16)
-def load_rules(wiki, title, cache_day):
-    revision, content = source_page(wiki, title)
+def parse_rules(wiki, title, revision, content):
     index = {}
     patterns = []
     skipped = 0
@@ -23,14 +22,15 @@ def load_rules(wiki, title, cache_day):
         entries = json.loads(content)
         if not isinstance(entries, list):
             raise ValueError("Format des domaines bloqués non reconnu")
-        for entry in entries:
-            value = domain_from(entry["domain"])
+        for rule_id, entry in enumerate(entries, 1):
+            domain = entry.get("domain") if isinstance(entry, dict) else None
+            value = domain_from(domain) if isinstance(domain, str) else None
             if value:
-                index.setdefault(value, []).append({"rule": value, "source": evidence})
+                index.setdefault(value, []).append({"rule": value, "source": evidence, "rule_id": rule_id})
             else:
                 skipped += 1
     else:
-        for line in content.splitlines():
+        for rule_id, line in enumerate(content.splitlines(), 1):
             rule = line.split("#", 1)[0].strip()
             if not rule or rule in {"<pre>", "</pre>"}:
                 continue
@@ -46,12 +46,24 @@ def load_rules(wiki, title, cache_day):
                 skipped += 1
                 continue
             domain = match[1].replace(r"\.", ".").lower()
+            entry = {"rule": rule, "source": evidence, "rule_id": rule_id}
             if match[2]:
-                patterns.append((domain, match[2].replace(r"\.", "."),
-                                 {"rule": rule, "source": evidence}))
+                patterns.append((domain, match[2].replace(r"\.", "."), entry))
             else:
-                index.setdefault(domain, []).append({"rule": rule, "source": evidence})
+                index.setdefault(domain, []).append(entry)
     return index, patterns, skipped, evidence
+
+
+@lru_cache(maxsize=32)
+def recent_source_page(wiki, title, minute):
+    return source_page(wiki, title)
+
+
+def load_rules(wiki, title, minute=None):
+    revision, content = (
+        source_page(wiki, title) if minute is None else recent_source_page(wiki, title, minute)
+    )
+    return parse_rules(wiki, title, revision, content)
 
 
 def blocked_sources(wiki):
@@ -62,7 +74,7 @@ def blocked_sources(wiki):
     result = []
     for site, title, label in definitions:
         try:
-            index, paths, skipped, evidence = load_rules(site, title, int(time() // 86400))
+            index, paths, skipped, evidence = load_rules(site, title, int(time() // 60))
             result.append((label, index, paths, skipped, evidence))
         except (SourceError, KeyError, TypeError, IndexError, ValueError):
             result.append((label, None, [], 0, None))
@@ -79,3 +91,21 @@ def blocked_matches(domain, path, lists):
                     if (domain == name or domain.endswith("." + name)) and path.startswith(prefix))
         matches.extend({**hit, "list": label} for hit in hits)
     return matches
+
+
+def rule_coverage(lists, addresses):
+    matched = set()
+    for domain, path in addresses:
+        matched.update((hit["list"], hit["rule_id"]) for hit in blocked_matches(domain, path, lists))
+    counts = {}
+    for label, _ in matched:
+        counts[label] = counts.get(label, 0) + 1
+    result = []
+    for label, index, paths, skipped, url in lists:
+        checked = sum(map(len, index.values())) + len(paths) if index is not None else None
+        result.append({
+            "label": label, "source": url, "status": "unavailable" if checked is None else "partial" if skipped else "ok",
+            "total": checked + skipped if checked is not None else None, "checked": checked,
+            "skipped": skipped if checked is not None else None, "matched": counts.get(label, 0) if checked is not None else None,
+        })
+    return result

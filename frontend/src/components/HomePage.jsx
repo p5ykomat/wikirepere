@@ -20,5 +20,6 @@ export default function HomePage() {
         <span className="wr-path-action">Ouvrir le flux <span aria-hidden="true">↗</span> <small>Bêta</small></span>
       </a>
     </div>
+    <p><a href="/liens">Scanner uniquement les liens d’un article</a></p>
   </section>;
 }

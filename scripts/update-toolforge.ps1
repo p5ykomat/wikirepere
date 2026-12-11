@@ -91,12 +91,13 @@ switch ($Step) {
             Invoke-Toolforge 'become wikirepere toolforge jobs restart webservice'
         }
         Invoke-Toolforge "become wikirepere bash -lc 'if toolforge jobs show wikirepere-live >/dev/null 2>&1; then toolforge jobs restart wikirepere-live; else toolforge jobs run wikirepere-live --image tool-wikirepere/tool-wikirepere:latest --mount=all --continuous --command wikirepere-live; fi'"
+        Invoke-Toolforge "become wikirepere bash -lc 'if ! toolforge jobs show wikirepere-sources >/dev/null 2>&1; then toolforge jobs run wikirepere-sources --image tool-wikirepere/tool-wikirepere:latest --mount=all --schedule @daily --timeout 300 --command wikirepere-sources; fi && toolforge jobs restart wikirepere-sources'"
         Invoke-Toolforge 'become wikirepere toolforge jobs list'
         $healthOk = $false
         for ($attempt = 0; $attempt -lt 12; $attempt++) {
             try {
                 $health = Invoke-RestMethod -Uri 'https://wikirepere.toolforge.org/health' -TimeoutSec 5
-                if ($health.status -eq 'healthy' -and $health.editorial_models -eq 1 -and $health.report_revision -eq 5) {
+                if ($health.status -eq 'healthy' -and $health.editorial_models -eq 1 -and $health.report_revision -eq 6) {
                     $healthOk = $true
                     break
                 }

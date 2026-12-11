@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 import csv
 import io
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional, Dict
 import uuid
 import os
@@ -18,6 +18,7 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from wikimetron.metrics.recurrences_entre_articles import repeated_links
+from wikimetron.metrics.spam_scan import scan_article
 from wikimetron.article_analysis import SCHEMA, analyze_article, day_range, editor_class, metadata, revisions, views
 from wikimetron.editorial_models import analyze_enrichments
 from wikimetron.discovery import check_period, discover
@@ -25,6 +26,7 @@ from wikimetron.circulation import check_day, track, validate_subject
 from wikimetron.corpus import MIN_COMPARE, comparison, load_corpus, validate_dates
 from wikimetron.tasks import TaskStore
 from wikimetron.live import explain, public_feed
+from wikimetron.public_sources import catalog
 from wikimetron.transport import SourceError
 
 # ────────────────────────────────────────────────────────────────────
@@ -95,6 +97,7 @@ class TaskResponse(BaseModel):
 task_store = TaskStore()
 submit_lock = Lock()
 live_review_lock = Lock()
+spam_scan_lock = Lock()
 live_review_after = 0
 external_worker = os.getenv("WIKIREPERE_WORKER") == "external"
 
@@ -198,7 +201,48 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 5}
+    return {"status": "healthy", "timestamp": datetime.now().isoformat(), "editorial_models": 1, "report_revision": 6}
+
+
+@app.post("/api/spam-scan/{lang}/{revision}")
+def scan_article_links(lang: str, revision: int):
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", lang) or len(lang) > 24 or revision <= 0:
+        raise HTTPException(status_code=422, detail="Vérifiez la langue et la révision de l’article.")
+    if not spam_scan_lock.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Un contrôle de liens est déjà en cours. Réessayez dans quelques instants.")
+    try:
+        return scan_article(lang, revision)
+    except (SourceError, KeyError, ValueError, TypeError) as error:
+        raise HTTPException(status_code=503, detail="La révision ou le contrôle des liens est indisponible.") from error
+    finally:
+        spam_scan_lock.release()
+
+
+class LinkScanRequest(BaseModel):
+    article: str = Field(min_length=1, max_length=2048)
+
+
+@app.post("/api/spam-scan")
+def scan_current_article(request: LinkScanRequest):
+    try:
+        pages, _, _ = prepare_pages_and_languages([request.article])
+        page = pages[0]
+        if len(page.language) > 24:
+            raise ValueError("Vérifiez la langue de l’article.")
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    try:
+        revision = metadata(page.clean_title, page.language)["revisions"][0]["revid"]
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except (SourceError, KeyError, TypeError, IndexError) as error:
+        raise HTTPException(status_code=503, detail="La révision actuelle de l’article est indisponible.") from error
+    return scan_article_links(page.language, revision)
+
+
+@app.get("/api/public-sources")
+def get_catalog():
+    return JSONResponse(catalog(), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/live")

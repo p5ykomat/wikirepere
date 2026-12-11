@@ -33,6 +33,12 @@ Les requêtes directes de séries temporelles restent disponibles pour les clien
 
 Le code est repris depuis le [dépôt GitHub de WikiRepère](https://github.com/p5ykomat/wikirepere). Créer le compte d’outil `wikirepere` sur [Toolsadmin](https://toolsadmin.wikimedia.org/), puis créer le dépôt GitLab depuis la fiche de ce compte.
 
+### Catalogue du scanner de liens
+
+Le registre `SOURCES` de `backend/wikimetron/public_sources.py` donne un identifiant, une portée, un rôle et un format à chaque liste. L’activation de la version crée le job Toolforge `wikirepere-sources` avec `@daily` et lance un premier relevé. Le job enregistre ses résultats dans `wikirepere-cache/public-sources.json` sur le volume partagé. Le scanner est sur `/liens` et le catalogue est accessible via `GET /api/public-sources`. Le catalogue de blocages locaux suit Wikipédia en français, tandis qu’un scan lit les listes locales du wiki de l’article.
+
+Pour ajouter une liste, vérifier sa provenance, son statut, son périmètre et son format. Une liste éditoriale publique hébergée sur un wiki peut utiliser `domain-lines` si elle contient un domaine ASCII par ligne et des commentaires facultatifs précédés de `#`. L’ajout de son entrée à `SOURCES` l’intègre au scanner après le premier relevé. Une page de demandes peut utiliser `revision` pour suivre ses modifications. Vérifier la première collecte et une correspondance connue avant de publier.
+
 Depuis le clone local, ajouter le dépôt GitLab indiqué par Toolsadmin et pousser la branche `main`.
 
 ```powershell
@@ -79,6 +85,6 @@ powershell -NoProfile -File .\scripts\update-toolforge.ps1 -Step Activate -Build
 
 La commande Activate exige une construction réussie du tag exact. Elle installe ou redémarre le job dédié MiniLM sur l’image Toolforge python3.13, puis redémarre le worker et le site existants. Ajoutez `-LegacyWebservice` uniquement si le site a été configuré avec `toolforge webservice` au lieu de `toolforge jobs run --webservice`. Le script conserve les paramètres des services. En cas de divergence GitLab, récupérez et examinez ses commits avant de choisir une fusion.
 
-Le job wikirepere-minilm installe des paquets extraits de Debian 13 dans son dossier privé. Le manifeste conserve les URL, versions et SHA-256. L’application continue à proposer des rapprochements par mots pendant son démarrage et affiche la provenance du rapprochement. Utilisez `toolforge jobs show wikirepere-minilm` et le point de contrôle `/health`, dont le champ `report_revision` vaut 5 pour cette version. L’analyse, la découverte et la veille sont accessibles sur `/analyser`, `/decouvrir` et `/direct`.
+Le job wikirepere-minilm installe des paquets extraits de Debian 13 dans son dossier privé. Le manifeste conserve les URL, versions et SHA-256. L’application continue à proposer des rapprochements par mots pendant son démarrage et affiche la provenance du rapprochement. Utilisez `toolforge jobs show wikirepere-minilm` et le point de contrôle `/health`, dont le champ `report_revision` vaut 6 pour cette version. L’analyse, la découverte et la veille sont accessibles sur `/analyser`, `/decouvrir` et `/direct`.
 
 L’activation démarre aussi le job continu `wikirepere-live`. Il maintient une connexion à EventStreams et écrit un relevé glissant dans le stockage partagé. Le service web lit ce relevé via `/api/live`. Contrôlez le démarrage avec `toolforge jobs show wikirepere-live` et le statut `live` de la réponse API.

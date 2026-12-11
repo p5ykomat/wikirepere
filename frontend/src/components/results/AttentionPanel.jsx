@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import LinkScan from './LinkScan';
 
 const countNotes = entries => new Set(entries.map(entry => entry.note)).size;
 const flaggedNotes = section => [...section.blocked, ...(section.cite_unseen || [])];
@@ -174,16 +175,9 @@ export default function AttentionPanel({ article, repeatedLinks, multiple }) {
         <p>{recent.length} sur {diffs.attempted_recent} diffs récents lus. État de patrouille non vérifié.</p>
         <DiffList items={recent} />
       </>}
-      {lists.length > 0 && <details>
-        <summary>Couverture des listes et règles</summary>
-        <ul>{lists.map(list => <li key={list.label}>
-          {list.source ? <a href={list.source}>{list.label}</a> : list.label}
-          {list.status === 'unavailable' && ' · indisponible'}
-          {list.skipped > 0 && ' · ' + list.skipped + ' règles complexes hors du périmètre'}
-        </li>)}</ul>
-        <p>Correspondances avec les listes au moment du relevé. Les exceptions locales et la date d’entrée en vigueur d’une règle demandent une vérification séparée.</p>
-      </details>}
     </details>
+
+    {(lists.length > 0 || article.article_revision) && <LinkScan article={article} lists={lists} />}
 
     {multiple && <details>
       <summary>Mêmes adresses ajoutées dans les articles analysés</summary>

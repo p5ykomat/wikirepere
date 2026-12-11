@@ -14,7 +14,7 @@
   justify-content: space-between;
 }
 .wr-report-header { margin-bottom: 1.5rem; }
-.wr-report-header h2 { font-family: Georgia, serif; font-size: clamp(1.65rem, 3vw, 2.4rem); margin: 0; line-height: 1.2; }
+.wr-report-header :is(h1, h2) { font-family: Georgia, serif; font-size: clamp(1.65rem, 3vw, 2.4rem); margin: 0; line-height: 1.2; }
 .wr-report-header p { margin: .35rem 0 0; }
 .wr-article-title { margin: 1rem 0 .25rem; font-size: 1.5rem; }
 .wr-actions { justify-content: flex-start; gap: .5rem; }
@@ -105,6 +105,8 @@
 .wr-tracking-address { overflow-wrap: anywhere; }
 .wr-tracking-subject { margin-block: 1.25rem 0; }
 .wr-tracking-subject blockquote { margin-inline: 0; padding-inline-start: .85rem; border-inline-start: 3px solid var(--wr-border); }
+.wr-link-scan-text { overflow-wrap: anywhere; }
+.wr-link-scan-results > li { border-top: 1px solid var(--wr-border); padding-block: .7rem; }
 .wr-attention-some { background: #fff0d6; color: #5b3b0f; }
 .wr-attention-high { background: #f8d2c8; color: #64291e; }
 .wr-loading {
@@ -184,7 +186,17 @@
 .wr-editorial-stages small { white-space: nowrap; }
 .wr-setup .wr-editorial-option { display: flex; align-items: start; gap: .55rem; }
 .wr-setup .wr-editorial-option input { margin-top: .25rem; width: auto; min-height: auto; accent-color: #176450; }
+.wr-source-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .75rem; margin-block: 1rem; }
+.wr-source-form p { grid-column: 1 / -1; margin: 0; }
+.wr-source-group + .wr-source-group { margin-top: 1.5rem; }
+.wr-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
+.wr-source-grid article { background: white; border: 1px solid var(--wr-border); border-radius: .55rem; padding: .8rem 1rem; overflow-wrap: anywhere; }
+.wr-source-grid article :is(h4, p) { margin: 0 0 .3rem; }
+.wr-source-grid article p { color: var(--wr-muted); font-size: .88rem; }
+.wr-source-grid summary, .wr-source-guide summary { cursor: pointer; min-height: 2rem; align-content: center; }
+.wr-source-guide { margin-top: 1rem; }
 @media (max-width: 650px) {
+  .wr-source-form { grid-template-columns: 1fr; }
   .wr-editorial-proof-grid { grid-template-columns: 1fr; }
   .wr-editorial-stages > li { grid-template-columns: 1fr auto; }
   .wr-editorial-stages :is(progress, meter) { grid-row: 2; grid-column: 1 / -1; }

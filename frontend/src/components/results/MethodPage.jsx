@@ -42,6 +42,10 @@ export default function MethodPage() {
         <dl>
           <dt>Notes avec un lien signalé</dt>
           <dd>Le pourcentage indique la part des notes avec une adresse qui correspond à une règle de blocage examinée ou à la section Cite Unseen issue de Wikipédia en anglais. Une note présente dans plusieurs listes compte une fois. Les preuves indiquent les listes et règles correspondantes.</dd>
+          <dt>Règles de blocage examinées</dt>
+          <dd>Pour chaque liste de blocage, le rapport donne le total des règles, celles que WikiRepère sait appliquer, celles qu’il écarte et celles qui correspondent à au moins un lien externe de l’article, notes comprises.</dd>
+          <dt>Contrôle complet des liens</dt>
+          <dd>Le bouton « Vérifier les liens de l’article » demande au filtre anti-spam de Wikipédia de contrôler les adresses de la révision analysée. WikiRepère teste aussi les motifs simples et complexes des listes publiques avec PCRE2 et indique les lignes retrouvées, dont les exceptions locales. Le rapport indique les règles invalides, les tests interrompus et les adresses sans réponse officielle.</dd>
           <dt>Notes citant un site de l’Observatoire des sources</dt>
           <dd>Sur Wikipédia en français, le second pourcentage compte les notes qui citent un site répertorié dans l’Observatoire. La fiche de la communauté donne l’avis et son contexte. La présence d’une fiche ne présume pas de cet avis.</dd>
           <dt>Références demandées</dt>
@@ -58,6 +62,20 @@ export default function MethodPage() {
           <li><a href="https://doi.org/10.1371/journal.pone.0038869">Yasseri et al., Dynamics of Conflicts in Wikipedia</a></li>
           <li><a href="https://doi.org/10.1145/1460563.1460572">Kittur et Kraut, Harnessing the Wisdom of Crowds in Wikipedia</a></li>
         </ul>
+      </section>
+
+      <section className="wr-panel" id="sources-des-regles">
+        <h3>Comment le scanner vérifie les liens</h3>
+        <p>Ouvrez le <a href="/liens">scanner de liens</a> avec le titre ou l’URL d’un article. Vous pouvez aussi le lancer depuis la carte d’attention. Il vérifie les liens externes et les notes, puis affiche la règle, l’exception ou la fiche éditoriale qui correspond à chaque adresse.</p>
+        <p>Le contrôle relit les listes de blocage et les exceptions à chaque lancement. Le <a href="/liens#catalogue">catalogue des listes</a> indique la dernière vérification quotidienne, les versions consultées et les changements relevés. En cas d’échec, il conserve et date le dernier relevé réussi.</p>
+        <ul>
+          <li><a href="https://fr.wikipedia.org/wiki/Sp%C3%A9cial:Configuration_communautaire/BlockedDomain">Domaines externes bloqués</a> et <a href="https://meta.wikimedia.org/wiki/MediaWiki:BlockedExternalDomains.json">domaines bloqués à l’échelle de Wikimédia</a>. Listes structurées de noms de domaine.</li>
+          <li><a href="https://fr.wikipedia.org/wiki/MediaWiki:Spam-blacklist">Anti-spam local</a> et <a href="https://meta.wikimedia.org/wiki/Spam_blacklist">anti-spam commun aux projets Wikimédia</a>. Règles qui peuvent cibler des adresses plus précises.</li>
+          <li><a href="https://fr.wikipedia.org/wiki/MediaWiki:Spam-whitelist">Exceptions locales</a>. Adresses autorisées par le filtre anti-spam dans certaines conditions.</li>
+          <li><a href="https://www.mediawiki.org/wiki/Extension:SpamBlacklist/API">API anti-spam</a>. Résultat du contrôle d’une adresse par Wikipédia.</li>
+          <li><a href="https://fr.wikipedia.org/wiki/Discussion_MediaWiki:Spam-blacklist">Demandes d’intervention</a>. Le catalogue suit les révisions des pages de discussion. Seules les listes actives déterminent l’application des règles.</li>
+        </ul>
+        <p>L’<a href="https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Observatoire_des_sources">Observatoire des sources</a> renvoie aux discussions de la communauté francophone. <a href="https://meta.wikimedia.org/wiki/Cite_Unseen/sources/enRSP#enRspBlacklisted">Cite Unseen</a> fournit un repère issu de Wikipédia en anglais. Pour <a href="https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:No%C3%ABl_sans_IA">Noël sans IA</a>, le catalogue reprend les entrées publiées et le scanner relie chaque domaine retrouvé à sa fiche. Ces informations figurent dans les repères éditoriaux.</p>
       </section>
 
       <section className="wr-panel">

@@ -3,6 +3,7 @@ import ConfigurationPage from './components/ConfigurationPage';
 import DiscoveryPage from './components/DiscoveryPage';
 import HomePage from './components/HomePage';
 import LivePage, { LiveMethod } from './components/LivePage';
+import LinkScannerPage from './components/LinkScannerPage';
 import ResultsPage from './components/ResultsPage';
 import MethodPage from './components/results/MethodPage';
 import Layout from './components/Layout';
@@ -95,6 +96,9 @@ export default function App() {
   }
   if (route === '/decouvrir') {
     return <Layout><DiscoveryPage /></Layout>;
+  }
+  if (route === '/liens') {
+    return <Layout><LinkScannerPage /></Layout>;
   }
   if (route === '/direct' || route === '/direct/methode') {
     return <Layout>{route === '/direct' ? <LivePage /> : <LiveMethod />}</Layout>;
